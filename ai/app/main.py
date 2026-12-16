@@ -1,0 +1,87 @@
+"""Embarance document processing service: page text extraction (PDF text layer, OCR for scans and photos).
+
+Stateless and internal: it sees one file per request, never the database, the document store or tenant data
+(spec §5.1, §5.5). Status codes are the contract with the .NET worker: 413/415/422 are permanent and not retried,
+503/504 are transient. File contents and extracted text are never logged.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import re
+import time
+from typing import Annotated
+
+from fastapi import FastAPI, File, Request, UploadFile
+from fastapi.responses import JSONResponse
+from starlette.concurrency import run_in_threadpool
+
+from app.config import Settings, get_settings
+from app.errors import ExtractionError
+from app.extraction import DocumentExtractor
+from app.ocr import OcrEngine, TesseractOcrEngine
+from app.schemas import ExtractionResponse
+
+CORRELATION_HEADER = "X-Correlation-Id"
+_CORRELATION_ID = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
+_READ_CHUNK = 1024 * 1024
+
+logger = logging.getLogger("embarance.ai")
+
+
+def create_app(settings: Settings | None = None, engine: OcrEngine | None = None) -> FastAPI:
+    settings = settings or get_settings()
+    engine = engine or TesseractOcrEngine(settings.ocr_languages)
+    extractor = DocumentExtractor(settings, engine)
+    slots = asyncio.Semaphore(settings.max_parallel_documents)
+
+    app = FastAPI(title="Embarance AI", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def log_request(request: Request, call_next):
+        raw = request.headers.get(CORRELATION_HEADER, "")
+        correlation_id = raw if _CORRELATION_ID.match(raw) else "-"
+        started = time.perf_counter()
+        response = await call_next(request)
+        if not request.url.path.startswith("/health"):
+            logger.info("%s %s -> %s in %.0f ms (correlation %s)", request.method, request.url.path,
+                        response.status_code, (time.perf_counter() - started) * 1000, correlation_id)
+        return response
+
+    @app.exception_handler(ExtractionError)
+    async def extraction_error(_: Request, error: ExtractionError) -> JSONResponse:
+        return JSONResponse(status_code=error.status_code, content={"code": error.code})
+
+    @app.get("/health/live")
+    async def live() -> dict:
+        return {"status": "ok"}
+
+    @app.get("/health/ready")
+    async def ready() -> JSONResponse:
+        if not engine.is_available():
+            return JSONResponse(status_code=503, content={"status": "ocr-engine-unavailable"})
+        return JSONResponse(content={"status": "ok", "engine": {"name": engine.name, "version": engine.version}})
+
+    @app.post("/v1/documents/extract", response_model=ExtractionResponse, response_model_by_alias=True)
+    async def extract(file: Annotated[UploadFile, File()]) -> ExtractionResponse:
+        content = await _read_limited(file, settings.max_file_bytes)
+        async with slots:
+            return await run_in_threadpool(extractor.extract, content)
+
+    return app
+
+
+async def _read_limited(file: UploadFile, limit: int) -> bytes:
+    buffer = bytearray()
+    while chunk := await file.read(_READ_CHUNK):
+        buffer.extend(chunk)
+        if len(buffer) > limit:
+            raise ExtractionError("FileTooLarge", 413)
+    return bytes(buffer)
+
+
+def build_app() -> FastAPI:
+    """Entry point for uvicorn (``--factory``): reads the environment and finds the Tesseract binary."""
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    return create_app()
