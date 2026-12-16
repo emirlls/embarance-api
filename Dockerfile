@@ -22,8 +22,8 @@ WORKDIR /app
 COPY --from=build /app/publish .
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
-# Data-protection keys live in a mounted directory; a fresh named volume takes over this ownership.
-RUN mkdir -p /app/data/keys && chown -R "$APP_UID" /app/data
+# Documents and data-protection keys live in mounted directories; a fresh named volume takes over this ownership.
+RUN mkdir -p /app/data/documents /app/data/keys && chown -R "$APP_UID" /app/data
 # The image's built-in unprivileged user.
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Embarance.HttpApi.Host.dll"]

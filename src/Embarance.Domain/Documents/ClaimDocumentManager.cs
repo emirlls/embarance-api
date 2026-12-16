@@ -94,8 +94,12 @@ public class ClaimDocumentManager : DomainService
         });
     }
 
+    /// <summary>
+    /// The blob store already separates tenants (ABP prefixes every multi-tenant container with the tenant), so the key
+    /// only places the version under its claim and document.
+    /// </summary>
     private static string BuildStorageKey(ClaimDocument document, Guid versionId)
-        => $"tenants/{document.TenantId:N}/claims/{document.ClaimFileId:N}/documents/{document.Id:N}/{versionId:N}";
+        => $"claims/{document.ClaimFileId:N}/documents/{document.Id:N}/{versionId:N}";
 
     /// <summary>
     /// The unit of work only raises a synchronous event on failure; the delete is best effort and its own failure must

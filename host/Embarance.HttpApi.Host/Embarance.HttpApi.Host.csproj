@@ -10,7 +10,7 @@
     <!-- Pulled in by ABP text templating; versions before 7.5.1 have a known advisory (GHSA-q6rr-fm2g-g5x8). -->
     <PackageReference Include="Scriban" Version="7.5.1" />
     <PackageReference Include="Volo.Abp.EntityFrameworkCore.PostgreSql" Version="10.3.0" />
-    <PackageReference Include="Volo.Abp.BlobStoring.Minio" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.BlobStoring.FileSystem" Version="10.3.0" />
     <PackageReference Include="Volo.Abp.EventBus.RabbitMQ" Version="10.3.0" />
     <PackageReference Include="Volo.Abp.AuditLogging.EntityFrameworkCore" Version="10.3.0" />
     <PackageReference Include="Volo.Abp.Identity.Application" Version="10.3.0" />

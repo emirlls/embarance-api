@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using Embarance.Claims;
 using Embarance.Constants;
 using Embarance.Documents;
@@ -12,6 +13,7 @@ using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,7 +30,7 @@ using Volo.Abp.Auditing;
 using Volo.Abp.AuditLogging.EntityFrameworkCore;
 using Volo.Abp.Autofac;
 using Volo.Abp.BlobStoring;
-using Volo.Abp.BlobStoring.Minio;
+using Volo.Abp.BlobStoring.FileSystem;
 using Volo.Abp.EntityFrameworkCore;
 using Volo.Abp.EntityFrameworkCore.DistributedEvents;
 using Volo.Abp.EntityFrameworkCore.PostgreSql;
@@ -63,7 +65,7 @@ namespace Embarance;
     typeof(AbpAspNetCoreSerilogModule),
     typeof(AbpSwashbuckleModule),
     typeof(AbpEntityFrameworkCorePostgreSqlModule),
-    typeof(AbpBlobStoringMinioModule),
+    typeof(AbpBlobStoringFileSystemModule),
     typeof(AbpEventBusRabbitMqModule),
     typeof(AbpAuditLoggingEntityFrameworkCoreModule),
     typeof(AbpAccountApplicationModule),
@@ -147,7 +149,7 @@ public class EmbaranceHttpApiHostModule : AbpModule
         ConfigureDatabase(context);
         ConfigureAuthentication(context, configuration);
         ConfigureForwardedHeaders(context, configuration);
-        ConfigureObjectStorage(configuration);
+        ConfigureDocumentStorage(configuration);
         ConfigureEventBus();
         ConfigureAuditing();
         ConfigureDataProtection(context, configuration);
@@ -168,6 +170,22 @@ public class EmbaranceHttpApiHostModule : AbpModule
     private static void ConfigureAuthentication(ServiceConfigurationContext context, IConfiguration configuration)
     {
         context.Services.ForwardIdentityAuthenticationForBearer(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
+
+        // This host has no login page: an API caller without a valid token gets 401, a caller without permission 403,
+        // instead of the Identity cookie's redirect to a page that does not exist.
+        context.Services.ConfigureApplicationCookie(options =>
+        {
+            options.Events.OnRedirectToLogin = redirect =>
+            {
+                redirect.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                return Task.CompletedTask;
+            };
+            options.Events.OnRedirectToAccessDenied = redirect =>
+            {
+                redirect.Response.StatusCode = StatusCodes.Status403Forbidden;
+                return Task.CompletedTask;
+            };
+        });
 
         if (!configuration.GetValue<bool>("AuthServer:RequireHttpsMetadata"))
         {
@@ -191,23 +209,22 @@ public class EmbaranceHttpApiHostModule : AbpModule
         });
     }
 
-    /// <summary>Documents live in MinIO (S3 compatible); the provider can be swapped without touching the domain.</summary>
-    private void ConfigureObjectStorage(IConfiguration configuration)
+    /// <summary>
+    /// Documents live on the server's disk (a mounted volume), one file per version, never overwritten. The domain only
+    /// sees ABP BlobStoring, so an S3-compatible store can replace this without touching business code.
+    /// </summary>
+    private void ConfigureDocumentStorage(IConfiguration configuration)
     {
+        var basePath = configuration["DocumentStorage:BasePath"];
+        if (string.IsNullOrWhiteSpace(basePath))
+        {
+            basePath = Path.Combine(AppContext.BaseDirectory, "data", "documents");
+        }
+
         Configure<AbpBlobStoringOptions>(options =>
         {
             options.Containers.Configure<ClaimDocumentContainer>(container =>
-            {
-                container.UseMinio(minio =>
-                {
-                    minio.EndPoint = configuration["Minio:EndPoint"]!;
-                    minio.AccessKey = configuration["Minio:AccessKey"]!;
-                    minio.SecretKey = configuration["Minio:SecretKey"]!;
-                    minio.BucketName = configuration["Minio:BucketName"] ?? ClaimDocumentContainer.ContainerName;
-                    minio.WithSSL = configuration.GetValue<bool>("Minio:WithSSL");
-                    minio.CreateBucketIfNotExists = true;
-                });
-            });
+                container.UseFileSystem(fileSystem => fileSystem.BasePath = basePath));
         });
     }
 
@@ -298,12 +315,12 @@ public class EmbaranceHttpApiHostModule : AbpModule
             .SetPreflightMaxAge(TimeSpan.FromHours(2))));
     }
 
-    /// <summary><c>/health</c>: the process and its database. <c>/health/ready</c>: also the object store.</summary>
+    /// <summary><c>/health</c>: the process and its database. <c>/health/ready</c>: also the document storage.</summary>
     private static void ConfigureHealthChecks(ServiceConfigurationContext context)
     {
         context.Services.AddHealthChecks()
             .AddCheck<DatabaseHealthCheck>("database")
-            .AddCheck<ObjectStorageHealthCheck>("object-storage", tags: [ReadinessTag]);
+            .AddCheck<DocumentStorageHealthCheck>("document-storage", tags: [ReadinessTag]);
     }
 
     public override void OnApplicationInitialization(ApplicationInitializationContext context)

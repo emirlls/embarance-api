@@ -36,6 +36,18 @@ public class ClaimDocumentAppServiceTests : EmbaranceApplicationTestBase
     }
 
     [Fact]
+    public async Task The_storage_key_leaves_tenant_separation_to_the_storage_provider()
+    {
+        var claim = await CreateClaimAsync();
+
+        var document = await UploadAsync(claim.Id);
+
+        var version = document.Versions.ShouldHaveSingleItem();
+        UploadedEvents.Events.ShouldHaveSingleItem().StorageKey
+            .ShouldBe($"claims/{claim.Id:N}/documents/{document.Id:N}/{version.Id:N}");
+    }
+
+    [Fact]
     public async Task Download_returns_the_original_bytes()
     {
         var claim = await CreateClaimAsync();

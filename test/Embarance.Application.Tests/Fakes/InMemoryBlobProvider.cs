@@ -6,7 +6,7 @@ using Volo.Abp.DependencyInjection;
 
 namespace Embarance.Fakes;
 
-/// <summary>Stands in for MinIO in tests.</summary>
+/// <summary>Stands in for the file system document storage in tests.</summary>
 public class InMemoryBlobProvider : BlobProviderBase, ISingletonDependency
 {
     private readonly ConcurrentDictionary<string, byte[]> _blobs = new();

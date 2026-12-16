@@ -1,5 +1,6 @@
 # Development and single-VDS stack. Only the API is published, and only on loopback: put a TLS reverse proxy in front
-# of it. PostgreSQL, RabbitMQ and MinIO consoles are bound to loopback for local inspection.
+# of it. PostgreSQL and the RabbitMQ console are bound to loopback for local inspection.
+# Documents are stored on disk in the documents_data volume (back it up together with the database).
 name: embarance
 
 services:
@@ -38,26 +39,6 @@ services:
     mem_limit: 512m
     restart: unless-stopped
 
-  minio:
-    # MinIO stopped publishing community images in October 2025; Chainguard builds it from source (free tier: latest
-    # only), pinned here by digest. Any S3-compatible server works: the API only speaks S3 through ABP BlobStoring.
-    image: ${MINIO_IMAGE:-cgr.dev/chainguard/minio@sha256:28f164c066f5ed71e8735361910308da83c38782dd239e9a1218f515063a4f9c}
-    command: ["server", "/data", "--console-address", ":9001"]
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?Set MINIO_ROOT_USER in .env}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?Set MINIO_ROOT_PASSWORD in .env}
-    volumes:
-      - minio_data:/data
-    ports:
-      - "127.0.0.1:${MINIO_CONSOLE_HOST_PORT:-9001}:9001"
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
-    mem_limit: 512m
-    restart: unless-stopped
-
   api:
     build:
       context: .
@@ -70,10 +51,7 @@ services:
       App__BehindReverseProxy: ${BEHIND_REVERSE_PROXY:-false}
       AuthServer__Authority: ${AUTHORITY:-http://localhost:5090}
       AuthServer__RequireHttpsMetadata: ${AUTH_REQUIRE_HTTPS_METADATA:-false}
-      Minio__EndPoint: minio:9000
-      Minio__AccessKey: ${MINIO_ROOT_USER}
-      Minio__SecretKey: ${MINIO_ROOT_PASSWORD}
-      Minio__BucketName: claim-documents
+      DocumentStorage__BasePath: /app/data/documents
       RabbitMQ__Connections__Default__HostName: rabbitmq
       RabbitMQ__Connections__Default__UserName: embarance
       RabbitMQ__Connections__Default__Password: ${RABBITMQ_PASSWORD}
@@ -85,11 +63,10 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
-      minio:
-        condition: service_healthy
     ports:
       - "127.0.0.1:${API_HOST_PORT:-5090}:8080"
     volumes:
+      - documents_data:/app/data/documents
       - dataprotection_data:/app/data/keys
     healthcheck:
       # The runtime image has no curl; bash speaks HTTP over /dev/tcp.
@@ -104,5 +81,5 @@ services:
 volumes:
   postgres_data:
   rabbitmq_data:
-  minio_data:
+  documents_data:
   dataprotection_data:
