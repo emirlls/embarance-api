@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using Embarance.EntityFrameworkCore;
 using Embarance.Fakes;
+using Embarance.Processing;
 using Embarance.Security;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -13,6 +14,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using NSubstitute;
 using Volo.Abp.Auditing;
 using Volo.Abp.Authorization.Permissions;
+using Volo.Abp.BackgroundWorkers;
 using Volo.Abp.BlobStoring;
 using Volo.Abp.EntityFrameworkCore;
 using Volo.Abp.EntityFrameworkCore.Sqlite;
@@ -49,7 +51,12 @@ public class EmbaranceApplicationTestModule : AbpModule
             options.IsDynamicPermissionStoreEnabled = false;
         });
 
+        Configure<AbpBackgroundWorkerOptions>(options => options.IsEnabled = false);
         context.Services.AddAlwaysDisableUnitOfWorkTransaction();
+        context.Services.AddSingleton<TestClock>();
+        context.Services.Replace(ServiceDescriptor.Singleton<IDocumentTextExtractor>(provider =>
+            provider.GetRequiredService<FakeDocumentTextExtractor>()));
+        context.Services.Replace(ServiceDescriptor.Singleton<IClock>(provider => provider.GetRequiredService<TestClock>()));
         context.Services.Replace(ServiceDescriptor.Singleton<IDynamicPermissionDefinitionStore, NullDynamicPermissionDefinitionStore>());
         context.Services.Replace(ServiceDescriptor.Transient<IPermissionChecker, RolePermissionChecker>());
         context.Services.TryAddSingleton(_ => Substitute.For<ITenantRepository>());

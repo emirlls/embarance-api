@@ -1,6 +1,7 @@
 using Embarance.Claims;
 using Embarance.Constants;
 using Embarance.Documents;
+using Embarance.Processing;
 using Microsoft.EntityFrameworkCore;
 using Volo.Abp.Data;
 using Volo.Abp.EntityFrameworkCore;
@@ -20,6 +21,8 @@ public class EmbaranceDbContext : AbpDbContext<EmbaranceDbContext>, IEmbaranceDb
     public DbSet<ClaimNumberSequence> ClaimNumberSequences { get; set; } = default!;
     public DbSet<ClaimDocument> ClaimDocuments { get; set; } = default!;
     public DbSet<DocumentVersion> DocumentVersions { get; set; } = default!;
+    public DbSet<DocumentProcessingJob> DocumentProcessingJobs { get; set; } = default!;
+    public DbSet<DocumentPage> DocumentPages { get; set; } = default!;
     public DbSet<OutgoingEventRecord> OutgoingEvents { get; set; } = default!;
     public DbSet<IncomingEventRecord> IncomingEvents { get; set; } = default!;
 

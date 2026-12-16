@@ -39,6 +39,27 @@ services:
     mem_limit: 512m
     restart: unless-stopped
 
+  ai:
+    # Document processing (PDF text layer, Tesseract OCR). Internal only: no published port, reachable by the API.
+    build:
+      context: ./ai
+      dockerfile: Dockerfile
+    environment:
+      EMBARANCE_AI_MAX_PARALLEL_DOCUMENTS: ${AI_MAX_PARALLEL_DOCUMENTS:-1}
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: ${AI_MEM_LIMIT:-1536m}
+    restart: unless-stopped
+
   api:
     build:
       context: .
@@ -56,6 +77,7 @@ services:
       AuthServer__CertificatePath: /app/data/keys/openiddict.pfx
       AuthServer__CertificatePassPhrase: ${OPENIDDICT_CERTIFICATE_PASSPHRASE:?Set OPENIDDICT_CERTIFICATE_PASSPHRASE in .env}
       DocumentStorage__BasePath: /app/data/documents
+      DocumentProcessing__ServiceUrl: http://ai:8000
       RabbitMQ__Connections__Default__HostName: rabbitmq
       RabbitMQ__Connections__Default__UserName: embarance
       RabbitMQ__Connections__Default__Password: ${RABBITMQ_PASSWORD}
@@ -67,6 +89,9 @@ services:
         condition: service_healthy
       rabbitmq:
         condition: service_healthy
+      # Jobs wait (and are retried) while the processing service is down, so the API does not depend on its health.
+      ai:
+        condition: service_started
     ports:
       - "127.0.0.1:${API_HOST_PORT:-5090}:8080"
     volumes:

@@ -21,4 +21,10 @@ public interface IClaimDocumentAppService : IApplicationService
     Task<ClaimDocumentDto> ChangeCategoryAsync(Guid id, ChangeDocumentCategoryDto input, CancellationToken cancellationToken = default);
     Task<ClaimDocumentDto> RejectAsync(Guid id, RejectDocumentDto input, CancellationToken cancellationToken = default);
     Task<ClaimDocumentDto> ArchiveAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>The extracted page texts of a version; the current version when <paramref name="versionNumber"/> is omitted.</summary>
+    Task<ListResultDto<DocumentPageDto>> GetPagesAsync(Guid id, int? versionNumber, CancellationToken cancellationToken = default);
+
+    /// <summary>Runs text extraction of the current version again (e.g. after a failure).</summary>
+    Task<ClaimDocumentDto> ReprocessAsync(Guid id, CancellationToken cancellationToken = default);
 }

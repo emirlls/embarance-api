@@ -403,6 +403,149 @@ namespace Embarance.Migrations
                     b.ToTable("document_versions", "embarance");
                 });
 
+            modelBuilder.Entity("Embarance.Processing.DocumentPage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ClaimDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claim_document_id");
+
+                    b.Property<Guid>("DocumentVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_version_id");
+
+                    b.Property<int>("Method")
+                        .HasColumnType("integer")
+                        .HasColumnName("method");
+
+                    b.Property<double?>("OcrConfidence")
+                        .HasColumnType("double precision")
+                        .HasColumnName("ocr_confidence");
+
+                    b.Property<int>("PageNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("page_number");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_pages");
+
+                    b.HasIndex("DocumentVersionId", "PageNumber")
+                        .IsUnique()
+                        .HasDatabaseName("ix_document_pages_document_version_id_page_number");
+
+                    b.HasIndex("TenantId", "ClaimDocumentId")
+                        .HasDatabaseName("ix_document_pages_tenant_id_claim_document_id");
+
+                    b.ToTable("document_pages", "embarance");
+                });
+
+            modelBuilder.Entity("Embarance.Processing.DocumentProcessingJob", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer")
+                        .HasColumnName("attempt_count");
+
+                    b.Property<Guid>("ClaimDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claim_document_id");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("concurrency_stamp");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creation_time");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creator_id");
+
+                    b.Property<Guid>("DocumentVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_version_id");
+
+                    b.Property<string>("EngineName")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("engine_name");
+
+                    b.Property<string>("EngineVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("engine_version");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("extra_properties");
+
+                    b.Property<string>("LastErrorCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("last_error_code");
+
+                    b.Property<DateTime?>("LeaseExpiresAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("lease_expires_at");
+
+                    b.Property<DateTime>("NextAttemptAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("next_attempt_at");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_processing_jobs");
+
+                    b.HasIndex("ClaimDocumentId")
+                        .HasDatabaseName("ix_document_processing_jobs_claim_document_id");
+
+                    b.HasIndex("DocumentVersionId")
+                        .HasDatabaseName("ix_document_processing_jobs_document_version_id");
+
+                    b.HasIndex("Status", "NextAttemptAt")
+                        .HasDatabaseName("ix_document_processing_jobs_status_next_attempt_at");
+
+                    b.HasIndex("TenantId", "ClaimDocumentId")
+                        .HasDatabaseName("ix_document_processing_jobs_tenant_id_claim_document_id");
+
+                    b.ToTable("document_processing_jobs", "embarance");
+                });
+
             modelBuilder.Entity("Volo.Abp.AuditLogging.AuditLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2461,6 +2604,67 @@ namespace Embarance.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_document_versions_claim_documents_claim_document_id");
+                });
+
+            modelBuilder.Entity("Embarance.Processing.DocumentPage", b =>
+                {
+                    b.HasOne("Embarance.Documents.DocumentVersion", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_pages_document_versions_document_version_id");
+
+                    b.OwnsMany("Embarance.Processing.PageTextBlock", "Blocks", b1 =>
+                        {
+                            b1.Property<Guid>("DocumentPageId");
+
+                            b1.Property<int>("__synthesizedOrdinal")
+                                .ValueGeneratedOnAdd();
+
+                            b1.Property<double>("Confidence");
+
+                            b1.Property<double>("Height");
+
+                            b1.Property<string>("Text")
+                                .IsRequired();
+
+                            b1.Property<double>("Width");
+
+                            b1.Property<double>("X");
+
+                            b1.Property<double>("Y");
+
+                            b1.HasKey("DocumentPageId", "__synthesizedOrdinal");
+
+                            b1.ToTable("document_pages", "embarance");
+
+                            b1
+                                .ToJson("blocks")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("DocumentPageId");
+                        });
+
+                    b.Navigation("Blocks");
+                });
+
+            modelBuilder.Entity("Embarance.Processing.DocumentProcessingJob", b =>
+                {
+                    b.HasOne("Embarance.Documents.ClaimDocument", null)
+                        .WithMany()
+                        .HasForeignKey("ClaimDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_processing_jobs_claim_documents_claim_document_id");
+
+                    b.HasOne("Embarance.Documents.DocumentVersion", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_processing_jobs_document_versions_document_version~");
                 });
 
             modelBuilder.Entity("Volo.Abp.AuditLogging.AuditLogAction", b =>

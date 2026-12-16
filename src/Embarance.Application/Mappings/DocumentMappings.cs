@@ -1,12 +1,14 @@
 using System.Linq;
 using Embarance.Documents;
 using Embarance.Dtos.Documents;
+using Embarance.Enums;
+using Embarance.Processing;
 
 namespace Embarance.Mappings;
 
 public static class DocumentMappings
 {
-    public static ClaimDocumentDto ToDto(this ClaimDocument document) => new()
+    public static ClaimDocumentDto ToDto(this ClaimDocument document, DocumentProcessingJob? latestJob = null) => new()
     {
         Id = document.Id,
         ClaimFileId = document.ClaimFileId,
@@ -16,7 +18,31 @@ public static class DocumentMappings
         CurrentVersionNumber = document.CurrentVersionNumber,
         RejectionReason = document.RejectionReason,
         CreationTime = document.CreationTime,
+        Processing = latestJob is null ? null : latestJob.ToDto(document),
         Versions = document.Versions.OrderByDescending(v => v.VersionNumber).Select(ToDto).ToList()
+    };
+
+    public static DocumentProcessingDto ToDto(this DocumentProcessingJob job, ClaimDocument document) => new()
+    {
+        VersionNumber = document.Versions.FirstOrDefault(v => v.Id == job.DocumentVersionId)?.VersionNumber ?? 0,
+        Status = job.Status,
+        AttemptCount = job.AttemptCount,
+        NextAttemptAt = job.Status == ProcessingJobStatus.Pending ? job.NextAttemptAt : null,
+        StartedAt = job.StartedAt,
+        CompletedAt = job.CompletedAt,
+        LastErrorCode = job.LastErrorCode
+    };
+
+    public static DocumentPageDto ToDto(this DocumentPage page) => new()
+    {
+        PageNumber = page.PageNumber,
+        Method = page.Method,
+        Text = page.Text,
+        OcrConfidence = page.OcrConfidence,
+        Blocks = page.Blocks.Select(b => new DocumentTextBlockDto
+        {
+            Text = b.Text, X = b.X, Y = b.Y, Width = b.Width, Height = b.Height, Confidence = b.Confidence
+        }).ToList()
     };
 
     public static DocumentVersionDto ToDto(this DocumentVersion version) => new()

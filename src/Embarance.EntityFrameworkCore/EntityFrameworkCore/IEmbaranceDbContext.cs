@@ -1,6 +1,7 @@
 using Embarance.Claims;
 using Embarance.Constants;
 using Embarance.Documents;
+using Embarance.Processing;
 using Microsoft.EntityFrameworkCore;
 using Volo.Abp.Data;
 using Volo.Abp.EntityFrameworkCore;
@@ -15,4 +16,6 @@ public interface IEmbaranceDbContext : IEfCoreDbContext
     DbSet<ClaimNumberSequence> ClaimNumberSequences { get; }
     DbSet<ClaimDocument> ClaimDocuments { get; }
     DbSet<DocumentVersion> DocumentVersions { get; }
+    DbSet<DocumentProcessingJob> DocumentProcessingJobs { get; }
+    DbSet<DocumentPage> DocumentPages { get; }
 }

@@ -93,4 +93,82 @@ public class ClaimDocumentTests
 
         Should.Throw<BusinessException>(() => document.Reject("x")).Code.ShouldBe(ExceptionCodes.Document.NotEditable);
     }
+
+    [Fact]
+    public void Processing_moves_the_current_version_through_processing_to_processed()
+    {
+        var document = NewDocument();
+        var version = document.AddVersion(Guid.NewGuid(), File(), "key-1", null, Now);
+
+        document.MarkProcessing(version.Id);
+        document.Status.ShouldBe(DocumentStatus.Processing);
+
+        document.MarkProcessed(version.Id, needsReview: false);
+        document.Status.ShouldBe(DocumentStatus.Processed);
+    }
+
+    [Fact]
+    public void A_result_that_needs_a_person_puts_the_document_in_review()
+    {
+        var document = NewDocument();
+        var version = document.AddVersion(Guid.NewGuid(), File(), "key-1", null, Now);
+        document.MarkProcessing(version.Id);
+
+        document.MarkProcessed(version.Id, needsReview: true);
+
+        document.Status.ShouldBe(DocumentStatus.NeedsReview);
+    }
+
+    [Fact]
+    public void A_retry_queues_the_document_again_and_a_final_failure_marks_it_failed()
+    {
+        var document = NewDocument();
+        var version = document.AddVersion(Guid.NewGuid(), File(), "key-1", null, Now);
+        document.MarkProcessing(version.Id);
+
+        document.MarkProcessingRetry(version.Id);
+        document.Status.ShouldBe(DocumentStatus.Queued);
+
+        document.MarkProcessingFailed(version.Id);
+        document.Status.ShouldBe(DocumentStatus.Failed);
+    }
+
+    [Fact]
+    public void Results_of_an_older_version_do_not_change_the_document()
+    {
+        var document = NewDocument();
+        var first = document.AddVersion(Guid.NewGuid(), File("a"), "key-1", null, Now);
+        document.AddVersion(Guid.NewGuid(), File("b"), "key-2", null, Now);
+
+        document.MarkProcessed(first.Id, needsReview: false);
+        document.MarkProcessingFailed(first.Id);
+
+        document.Status.ShouldBe(DocumentStatus.Queued);
+    }
+
+    [Fact]
+    public void Processing_results_do_not_reopen_a_rejected_or_archived_document()
+    {
+        var document = NewDocument();
+        var version = document.AddVersion(Guid.NewGuid(), File(), "key-1", null, Now);
+        document.Reject("okunaksız");
+
+        document.MarkProcessed(version.Id, needsReview: false);
+
+        document.Status.ShouldBe(DocumentStatus.Rejected);
+    }
+
+    [Fact]
+    public void Reprocessing_queues_an_editable_document()
+    {
+        var document = NewDocument();
+        var version = document.AddVersion(Guid.NewGuid(), File(), "key-1", null, Now);
+        document.MarkProcessingFailed(version.Id);
+
+        document.QueueForReprocessing();
+
+        document.Status.ShouldBe(DocumentStatus.Queued);
+        document.Archive();
+        Should.Throw<BusinessException>(() => document.QueueForReprocessing()).Code.ShouldBe(ExceptionCodes.Document.NotEditable);
+    }
 }

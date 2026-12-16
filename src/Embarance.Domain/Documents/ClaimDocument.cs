@@ -82,6 +82,35 @@ public class ClaimDocument : FullAuditedAggregateRoot<Guid>, IMultiTenant
         Status = DocumentStatus.Archived;
     }
 
+    /// <summary>Text extraction of <paramref name="versionId"/> started.</summary>
+    public void MarkProcessing(Guid versionId) => SetProcessingStatus(versionId, DocumentStatus.Processing);
+
+    /// <summary>Text extraction of <paramref name="versionId"/> failed and will be tried again.</summary>
+    public void MarkProcessingRetry(Guid versionId) => SetProcessingStatus(versionId, DocumentStatus.Queued);
+
+    public void MarkProcessed(Guid versionId, bool needsReview)
+        => SetProcessingStatus(versionId, needsReview ? DocumentStatus.NeedsReview : DocumentStatus.Processed);
+
+    public void MarkProcessingFailed(Guid versionId) => SetProcessingStatus(versionId, DocumentStatus.Failed);
+
+    public void QueueForReprocessing()
+    {
+        EnsureEditable();
+        Status = DocumentStatus.Queued;
+    }
+
+    /// <summary>
+    /// Processing reports on one version: a result for an older version, or for a rejected or archived document,
+    /// leaves the document as it is.
+    /// </summary>
+    private void SetProcessingStatus(Guid versionId, DocumentStatus status)
+    {
+        if (IsEditable && CurrentVersion?.Id == versionId)
+        {
+            Status = status;
+        }
+    }
+
     private void EnsureEditable()
     {
         if (!IsEditable)
