@@ -1,0 +1,16 @@
+{
+  "culture": "en",
+  "texts": {
+    "Embarance:Tenant:Required": "This action must be performed inside an organisation (tenant).",
+    "Embarance:Claim:NotFound": "Claim file not found.",
+    "Embarance:Claim:InvalidStatusTransition": "The claim cannot move from {from} to {to}.",
+    "Embarance:Claim:Closed": "A completed or cancelled claim cannot be changed.",
+    "Embarance:Claim:AssigneeNotFound": "The user to assign was not found in this organisation.",
+    "Embarance:Document:NotFound": "Document not found.",
+    "Embarance:Document:UnsupportedFileType": "Unsupported file type. Only PDF, JPEG and PNG are accepted.",
+    "Embarance:Document:EmptyFile": "The file is empty.",
+    "Embarance:Document:FileTooLarge": "The file may be at most {maxSizeInMegabytes} MB.",
+    "Embarance:Document:DuplicateVersion": "This file has already been uploaded as a version of the document.",
+    "Embarance:Document:NotEditable": "A rejected or archived document cannot be changed."
+  }
+}

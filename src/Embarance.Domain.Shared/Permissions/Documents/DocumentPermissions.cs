@@ -1,0 +1,19 @@
+using Embarance.Constants;
+
+namespace Embarance.Permissions.Documents;
+
+/// <summary>Documents of the claim files the user may see.</summary>
+public static class DocumentPermissions
+{
+    public const string GroupName = $"{EmbarancePermissions.Prefix}.Documents";
+
+    public const string Default = $"{GroupName}.{PermissionTypes.Default}";
+    public const string Upload = $"{GroupName}.{PermissionTypes.Upload}";
+    public const string Download = $"{GroupName}.{PermissionTypes.Download}";
+
+    /// <summary>Correct the document category.</summary>
+    public const string Classify = $"{GroupName}.{PermissionTypes.Classify}";
+
+    public const string Reject = $"{GroupName}.{PermissionTypes.Reject}";
+    public const string Archive = $"{GroupName}.{PermissionTypes.Archive}";
+}

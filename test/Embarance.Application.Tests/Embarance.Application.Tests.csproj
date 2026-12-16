@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\common.props" />
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="Volo.Abp.EntityFrameworkCore.Sqlite" Version="10.3.0" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="2.1.12" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Embarance.Application\Embarance.Application.csproj" />
+    <ProjectReference Include="..\..\src\Embarance.EntityFrameworkCore\Embarance.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="..\..\src\Embarance.HttpApi\Embarance.HttpApi.csproj" />
+    <ProjectReference Include="..\Embarance.TestBase\Embarance.TestBase.csproj" />
+  </ItemGroup>
+</Project>

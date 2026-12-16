@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\common.props" />
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Embarance.Domain\Embarance.Domain.csproj" />
+    <ProjectReference Include="..\Embarance.TestBase\Embarance.TestBase.csproj" />
+  </ItemGroup>
+</Project>

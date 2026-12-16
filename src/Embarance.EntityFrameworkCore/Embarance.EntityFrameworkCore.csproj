@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\common.props" />
+  <ItemGroup>
+    <PackageReference Include="Volo.Abp.EntityFrameworkCore" Version="10.3.0" />
+    <ProjectReference Include="..\Embarance.Domain\Embarance.Domain.csproj" />
+  </ItemGroup>
+</Project>
