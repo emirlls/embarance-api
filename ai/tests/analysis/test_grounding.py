@@ -1,0 +1,20 @@
+from app.analysis.grounding import find_quote, fold
+
+
+def test_fold_ignores_case_punctuation_spacing_and_turkish_i():
+    assert fold("  KADIKÖY,  İstanbul ") == fold("kadiköy istanbul")
+
+
+def test_an_exact_quote_is_found():
+    assert find_quote("34 ABC 123", "Plaka: 34 ABC 123 olan araç") == ("34 ABC 123", True)
+
+
+def test_a_loose_quote_is_replaced_by_the_sentence_that_holds_it():
+    quote, exact = find_quote("kaza kadıköy oldu", "Kaza Kadıköy'de oldu. Hava yağmurluydu.")
+
+    assert (quote, exact) == ("Kaza Kadıköy'de oldu.", False)
+
+
+def test_a_quote_that_is_not_in_the_text_is_rejected():
+    assert find_quote("06 XYZ 999", "Plaka: 34 ABC 123") is None
+    assert find_quote("", "Plaka: 34 ABC 123") is None

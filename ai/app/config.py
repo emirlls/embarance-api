@@ -26,6 +26,19 @@ class Settings:
     # OCR is CPU bound: more parallel pages only slow each other down.
     max_parallel_documents: int = 1
 
+    # Document analysis with the local model (Ollama). The address must stay inside the server's private network.
+    ollama_base_url: str = "http://127.0.0.1:11434"
+    # Qwen3 1.7B (Apache-2.0), Q4: ~1.4 GB, usable on a CPU-only VDS. Better and slower: qwen3:4b-instruct-2507-q4_K_M.
+    model_name: str = "qwen3:1.7b"
+    model_num_ctx: int = 8192
+    model_num_predict: int = 1024
+    model_num_thread: int = 0
+    model_keep_alive: str = "30m"
+    # The whole analysis (two model calls at most, plus one repair each); below the API's request timeout.
+    analysis_timeout_seconds: float = 480
+    # Text accepted for analysis (all pages together); the model itself sees only the first part.
+    max_analysis_characters: int = 200_000
+
 
 @lru_cache
 def get_settings() -> Settings:
@@ -33,5 +46,5 @@ def get_settings() -> Settings:
     for field in fields(Settings):
         raw = os.environ.get(ENV_PREFIX + field.name.upper())
         if raw is not None:
-            values[field.name] = field.type(raw) if callable(field.type) else type(field.default)(raw)
+            values[field.name] = type(field.default)(raw)
     return Settings(**values)
