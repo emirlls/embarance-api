@@ -55,17 +55,7 @@ public class ClaimFileManager : DomainService
 
     private async Task<string> NextClaimNumberAsync(Guid tenantId, int year, CancellationToken cancellationToken)
     {
-        var sequence = await _sequenceRepository.FindByYearAsync(year, cancellationToken);
-        if (sequence is null)
-        {
-            sequence = new ClaimNumberSequence(GuidGenerator.Create(), tenantId, year);
-            var number = sequence.Next();
-            await _sequenceRepository.InsertAsync(sequence, autoSave: true, cancellationToken);
-            return number;
-        }
-
-        var next = sequence.Next();
-        await _sequenceRepository.UpdateAsync(sequence, autoSave: true, cancellationToken);
-        return next;
+        var value = await _sequenceRepository.TakeNextValueAsync(tenantId, year, GuidGenerator.Create(), cancellationToken);
+        return ClaimNumberSequence.Format(year, value);
     }
 }

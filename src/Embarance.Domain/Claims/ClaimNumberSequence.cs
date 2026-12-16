@@ -6,8 +6,8 @@ using Volo.Abp.MultiTenancy;
 namespace Embarance.Claims;
 
 /// <summary>
-/// Hands out the claim numbers of one tenant and year. The concurrency stamp makes two requests that read the same
-/// value fail instead of issuing the same number twice.
+/// The last claim number handed out in one tenant and year. Values are taken atomically in the database
+/// (<see cref="IClaimNumberSequenceRepository.TakeNextValueAsync"/>), so concurrent requests never share a number.
 /// </summary>
 public class ClaimNumberSequence : AggregateRoot<Guid>, IMultiTenant
 {
@@ -29,6 +29,9 @@ public class ClaimNumberSequence : AggregateRoot<Guid>, IMultiTenant
     internal string Next()
     {
         LastValue++;
-        return $"{ClaimConstants.NumberPrefix}-{Year}-{LastValue:D6}";
+        return Format(Year, LastValue);
     }
+
+    /// <returns>The claim number for a sequence value, e.g. <c>CLM-2026-000001</c>.</returns>
+    public static string Format(int year, int value) => $"{ClaimConstants.NumberPrefix}-{year}-{value:D6}";
 }

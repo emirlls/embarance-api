@@ -51,6 +51,10 @@ services:
       App__BehindReverseProxy: ${BEHIND_REVERSE_PROXY:-false}
       AuthServer__Authority: ${AUTHORITY:-http://localhost:5090}
       AuthServer__RequireHttpsMetadata: ${AUTH_REQUIRE_HTTPS_METADATA:-false}
+      # Token signing certificate, kept in the keys volume (created on first start if missing).
+      AuthServer__UseDevelopmentCertificate: "false"
+      AuthServer__CertificatePath: /app/data/keys/openiddict.pfx
+      AuthServer__CertificatePassPhrase: ${OPENIDDICT_CERTIFICATE_PASSPHRASE:?Set OPENIDDICT_CERTIFICATE_PASSPHRASE in .env}
       DocumentStorage__BasePath: /app/data/documents
       RabbitMQ__Connections__Default__HostName: rabbitmq
       RabbitMQ__Connections__Default__UserName: embarance

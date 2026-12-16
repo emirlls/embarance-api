@@ -8,6 +8,7 @@ using Embarance.Constants;
 using Embarance.Documents;
 using Embarance.EntityFrameworkCore;
 using Embarance.HealthChecks;
+using Embarance.Security;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors;
 using Microsoft.AspNetCore.Extensions.DependencyInjection;
@@ -121,13 +122,17 @@ public class EmbaranceHttpApiHostModule : AbpModule
             }
         });
 
-        if (!configuration.GetValue("AuthServer:UseDevelopmentCertificate", true))
+        // Development certificates live in the user's certificate store and are recreated with the container, which
+        // would invalidate every issued token; outside local development a persisted certificate file is used.
+        if (!configuration.GetValue<bool>("AuthServer:UseDevelopmentCertificate"))
         {
+            var certificatePath = configuration["AuthServer:CertificatePath"]!;
+            var passphrase = configuration["AuthServer:CertificatePassPhrase"]!;
+            SigningCertificateFile.EnsureExists(certificatePath, passphrase);
+
             PreConfigure<AbpOpenIddictAspNetCoreOptions>(options => options.AddDevelopmentEncryptionAndSigningCertificate = false);
             PreConfigure<OpenIddictServerBuilder>(builder =>
-                builder.AddProductionEncryptionAndSigningCertificate(
-                    configuration["AuthServer:CertificatePath"]!,
-                    configuration["AuthServer:CertificatePassPhrase"]!));
+                builder.AddProductionEncryptionAndSigningCertificate(certificatePath, passphrase));
         }
     }
 
@@ -251,6 +256,9 @@ public class EmbaranceHttpApiHostModule : AbpModule
         Configure<AbpAuditingOptions>(options =>
         {
             options.ApplicationName = ApplicationName;
+            // Reading a claim or opening a document is personal-data access and must leave a trace (spec: audit of
+            // upload and access).
+            options.IsEnabledForGetRequests = true;
             options.EntityHistorySelectors.Add(new NamedTypeSelector("EmbaranceClaims",
                 type => type == typeof(ClaimFile) || type == typeof(ClaimDocument) || type == typeof(DocumentVersion)));
         });

@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -45,6 +46,24 @@ public class ClaimDocumentAppServiceTests : EmbaranceApplicationTestBase
         var version = document.Versions.ShouldHaveSingleItem();
         UploadedEvents.Events.ShouldHaveSingleItem().StorageKey
             .ShouldBe($"claims/{claim.Id:N}/documents/{document.Id:N}/{version.Id:N}");
+    }
+
+    [Fact]
+    public async Task A_stored_file_is_removed_when_the_upload_transaction_fails()
+    {
+        var claim = await CreateClaimAsync();
+
+        using (LoginAs(TestUsers.Manager))
+        {
+            await Should.ThrowAsync<InvalidOperationException>(() => WithUnitOfWorkAsync(async () =>
+            {
+                await DocumentAppService.UploadAsync(claim.Id, new UploadClaimDocumentDto { File = File(PdfContent) });
+                Blobs.Count.ShouldBe(1);
+                throw new InvalidOperationException("The transaction fails after the file was stored.");
+            }));
+        }
+
+        Blobs.Count.ShouldBe(0);
     }
 
     [Fact]

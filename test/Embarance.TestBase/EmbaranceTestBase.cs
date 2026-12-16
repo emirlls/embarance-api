@@ -36,6 +36,13 @@ public abstract class EmbaranceTestBase<TStartupModule> : AbpIntegratedTest<TSta
         return result;
     }
 
+    protected Task WithUnitOfWorkAsync(Func<Task> action)
+        => WithUnitOfWorkAsync(async () =>
+        {
+            await action();
+            return true;
+        });
+
     private sealed class CompositeDisposable(params IDisposable[] items) : IDisposable
     {
         public void Dispose()
