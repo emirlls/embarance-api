@@ -1,0 +1,14 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.idea/
+**/node_modules/
+.git/
+.claude/
+.superpowers/
+docs/
+test/
+.env
+.env.*
+**/*.md
+**/Logs/
