@@ -1,0 +1,93 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Embarance.Access;
+using Embarance.Claims;
+using Embarance.Constants;
+using Embarance.Dtos.Claims;
+using Embarance.Mappings;
+using Embarance.Permissions.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Volo.Abp;
+using Volo.Abp.Application.Dtos;
+
+namespace Embarance.Services.Claims;
+
+[Authorize(ClaimPermissions.Default)]
+public class ClaimFileAppService : EmbaranceAppService, IClaimFileAppService
+{
+    private readonly IClaimFileRepository _claimFileRepository;
+    private readonly ClaimFileManager _claimFileManager;
+    private readonly ClaimAccessGuard _accessGuard;
+
+    public ClaimFileAppService(
+        IClaimFileRepository claimFileRepository,
+        ClaimFileManager claimFileManager,
+        ClaimAccessGuard accessGuard
+    )
+    {
+        _claimFileRepository = claimFileRepository;
+        _claimFileManager = claimFileManager;
+        _accessGuard = accessGuard;
+    }
+
+    public async Task<PagedResultDto<ClaimFileDto>> GetListAsync(ClaimFileListInput input, CancellationToken cancellationToken = default)
+    {
+        var sorting = ClaimFileSorting.Normalize(input.Sorting);
+        var filter = new ClaimFileFilter(input.Filter, input.Status, input.Priority, input.AssignedUserId,
+            await _accessGuard.GetVisibleToUserIdAsync());
+
+        var totalCount = await _claimFileRepository.GetCountAsync(filter, cancellationToken);
+        var claims = await _claimFileRepository.GetPagedListAsync(filter, sorting, input.SkipCount, input.MaxResultCount, cancellationToken);
+        return new PagedResultDto<ClaimFileDto>(totalCount, claims.Select(c => c.ToDto()).ToList());
+    }
+
+    public async Task<ClaimFileDetailDto> GetAsync(Guid id, CancellationToken cancellationToken = default)
+        => (await _accessGuard.GetClaimAsync(id, cancellationToken)).ToDetailDto();
+
+    [Authorize(ClaimPermissions.Create)]
+    public async Task<ClaimFileDetailDto> CreateAsync(CreateClaimFileDto input, CancellationToken cancellationToken = default)
+    {
+        var claim = await _claimFileManager.CreateAsync(input.ToDetails(), input.Priority, input.SlaDueAt, CurrentUser.Id, cancellationToken);
+        return claim.ToDetailDto();
+    }
+
+    [Authorize(ClaimPermissions.Update)]
+    public async Task<ClaimFileDetailDto> UpdateAsync(Guid id, UpdateClaimFileDto input, CancellationToken cancellationToken = default)
+    {
+        var claim = await _accessGuard.GetClaimAsync(id, cancellationToken);
+        claim.UpdateDetails(input.ToDetails());
+        claim.SetPriority(input.Priority, input.SlaDueAt);
+        await _claimFileRepository.UpdateAsync(claim, autoSave: true, cancellationToken);
+        return claim.ToDetailDto();
+    }
+
+    [Authorize(ClaimPermissions.Assign)]
+    public async Task<ClaimFileDetailDto> AssignAsync(Guid id, AssignClaimFileDto input, CancellationToken cancellationToken = default)
+    {
+        var claim = await _accessGuard.GetClaimAsync(id, cancellationToken);
+        await _claimFileManager.AssignAsync(claim, input.UserId, cancellationToken);
+        await _claimFileRepository.UpdateAsync(claim, autoSave: true, cancellationToken);
+        return claim.ToDetailDto();
+    }
+
+    [Authorize(ClaimPermissions.ChangeStatus)]
+    public async Task<ClaimFileDetailDto> ChangeStatusAsync(Guid id, ChangeClaimStatusDto input, CancellationToken cancellationToken = default)
+    {
+        var claim = await _accessGuard.GetClaimAsync(id, cancellationToken);
+        claim.ChangeStatus(input.Status, CurrentUser.Id, input.Note, Clock.Now);
+        await _claimFileRepository.UpdateAsync(claim, autoSave: true, cancellationToken);
+        return claim.ToDetailDto();
+    }
+
+    public async Task<ListResultDto<ClaimStatusHistoryDto>> GetTimelineAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        await _accessGuard.GetClaimAsync(id, cancellationToken);
+        var claim = await _claimFileRepository.FindWithHistoryAsync(id, cancellationToken)
+                    ?? throw new BusinessException(ExceptionCodes.Claim.NotFound);
+
+        return new ListResultDto<ClaimStatusHistoryDto>(
+            claim.StatusHistory.OrderBy(h => h.ChangedAt).ThenBy(h => h.Id).Select(h => h.ToDto()).ToList());
+    }
+}

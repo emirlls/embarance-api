@@ -1,0 +1,87 @@
+using System;
+using System.Linq;
+using System.Threading;
+using Embarance.EntityFrameworkCore;
+using Embarance.Fakes;
+using Embarance.Security;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using NSubstitute;
+using Volo.Abp.Auditing;
+using Volo.Abp.Authorization.Permissions;
+using Volo.Abp.BlobStoring;
+using Volo.Abp.EntityFrameworkCore;
+using Volo.Abp.EntityFrameworkCore.Sqlite;
+using Volo.Abp.Identity;
+using Volo.Abp.Modularity;
+using Volo.Abp.PermissionManagement;
+using Volo.Abp.TenantManagement;
+using Volo.Abp.Timing;
+using Volo.Abp.Uow;
+
+namespace Embarance;
+
+/// <summary>
+/// The real application and EF Core layers on an in-memory SQLite database; object storage is in memory and the
+/// event bus is local. Users and tenants live in the host database, so their repositories are substitutes.
+/// </summary>
+[DependsOn(
+    typeof(EmbaranceApplicationModule),
+    typeof(EmbaranceEntityFrameworkCoreModule),
+    typeof(EmbaranceTestBaseModule),
+    typeof(AbpEntityFrameworkCoreSqliteModule)
+)]
+public class EmbaranceApplicationTestModule : AbpModule
+{
+    public override void ConfigureServices(ServiceConfigurationContext context)
+    {
+        Configure<AbpClockOptions>(options => options.Kind = DateTimeKind.Utc);
+        Configure<AbpAuditingOptions>(options => options.IsEnabled = false);
+        Configure<AbpBlobStoringOptions>(options =>
+            options.Containers.ConfigureDefault(container => container.ProviderType = typeof(InMemoryBlobProvider)));
+        Configure<PermissionManagementOptions>(options =>
+        {
+            options.SaveStaticPermissionsToDatabase = false;
+            options.IsDynamicPermissionStoreEnabled = false;
+        });
+
+        context.Services.AddAlwaysDisableUnitOfWorkTransaction();
+        context.Services.Replace(ServiceDescriptor.Singleton<IDynamicPermissionDefinitionStore, NullDynamicPermissionDefinitionStore>());
+        context.Services.Replace(ServiceDescriptor.Transient<IPermissionChecker, RolePermissionChecker>());
+        context.Services.TryAddSingleton(_ => Substitute.For<ITenantRepository>());
+        context.Services.Replace(ServiceDescriptor.Singleton(_ => CreateUserRepository()));
+
+        var connection = CreateDatabaseAndGetConnection();
+        Configure<AbpDbContextOptions>(options =>
+            options.Configure(configurationContext => configurationContext.DbContextOptions.UseSqlite(connection)));
+    }
+
+    /// <summary>Knows exactly the test users, each in its own tenant.</summary>
+    private static IIdentityUserRepository CreateUserRepository()
+    {
+        var repository = Substitute.For<IIdentityUserRepository>();
+        repository.FindAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(call =>
+            {
+                var user = TestUsers.All.FirstOrDefault(u => u.Id == call.ArgAt<Guid>(0));
+                return user is null ? null : new IdentityUser(user.Id, user.UserName, $"{user.UserName}@example.test", user.TenantId);
+            });
+        return repository;
+    }
+
+    private static SqliteConnection CreateDatabaseAndGetConnection()
+    {
+        var connection = new AbpUnitTestSqliteConnection("Data Source=:memory:");
+        connection.Open();
+
+        new EmbaranceDbContext(new DbContextOptionsBuilder<EmbaranceDbContext>().UseSqlite(connection).Options)
+            .GetService<IRelationalDatabaseCreator>()
+            .CreateTables();
+
+        return connection;
+    }
+}

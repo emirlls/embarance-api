@@ -1,0 +1,26 @@
+using Embarance.Claims;
+using Embarance.Documents;
+using Embarance.Repositories.Claims;
+using Embarance.Repositories.Documents;
+using Microsoft.Extensions.DependencyInjection;
+using Volo.Abp.EntityFrameworkCore;
+using Volo.Abp.Modularity;
+
+namespace Embarance.EntityFrameworkCore;
+
+[DependsOn(
+    typeof(EmbaranceDomainModule),
+    typeof(AbpEntityFrameworkCoreModule)
+)]
+public class EmbaranceEntityFrameworkCoreModule : AbpModule
+{
+    public override void ConfigureServices(ServiceConfigurationContext context)
+    {
+        context.Services.AddAbpDbContext<EmbaranceDbContext>(options =>
+        {
+            options.AddRepository<ClaimFile, EfCoreClaimFileRepository>();
+            options.AddRepository<ClaimNumberSequence, EfCoreClaimNumberSequenceRepository>();
+            options.AddRepository<ClaimDocument, EfCoreClaimDocumentRepository>();
+        });
+    }
+}

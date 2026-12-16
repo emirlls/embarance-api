@@ -1,0 +1,46 @@
+using Embarance.Localization;
+using Embarance.Permissions.AuditLogs;
+using Embarance.Permissions.Claims;
+using Embarance.Permissions.Documents;
+using Volo.Abp.Authorization.Permissions;
+using Volo.Abp.Localization;
+using Volo.Abp.MultiTenancy;
+
+namespace Embarance.Permissions;
+
+/// <summary>
+/// Every Embarance permission is tenant-side: claim data only exists inside a tenant, so the platform (host) never
+/// holds these permissions.
+/// </summary>
+public class EmbarancePermissionDefinitionProvider : PermissionDefinitionProvider
+{
+    public override void Define(IPermissionDefinitionContext context)
+    {
+        var claims = context.AddGroup(ClaimPermissions.GroupName, L(ClaimPermissions.GroupName));
+        var claimsDefault = Add(claims, ClaimPermissions.Default);
+        AddChild(claimsDefault, ClaimPermissions.ViewAll);
+        AddChild(claimsDefault, ClaimPermissions.Create);
+        AddChild(claimsDefault, ClaimPermissions.Update);
+        AddChild(claimsDefault, ClaimPermissions.Assign);
+        AddChild(claimsDefault, ClaimPermissions.ChangeStatus);
+
+        var documents = context.AddGroup(DocumentPermissions.GroupName, L(DocumentPermissions.GroupName));
+        var documentsDefault = Add(documents, DocumentPermissions.Default);
+        AddChild(documentsDefault, DocumentPermissions.Upload);
+        AddChild(documentsDefault, DocumentPermissions.Download);
+        AddChild(documentsDefault, DocumentPermissions.Classify);
+        AddChild(documentsDefault, DocumentPermissions.Reject);
+        AddChild(documentsDefault, DocumentPermissions.Archive);
+
+        var auditLogs = context.AddGroup(AuditLogPermissions.GroupName, L(AuditLogPermissions.GroupName));
+        Add(auditLogs, AuditLogPermissions.Default);
+    }
+
+    private static PermissionDefinition Add(PermissionGroupDefinition group, string name)
+        => group.AddPermission(name, L(name), MultiTenancySides.Tenant);
+
+    private static void AddChild(PermissionDefinition parent, string name)
+        => parent.AddChild(name, L(name), MultiTenancySides.Tenant);
+
+    private static LocalizableString L(string name) => LocalizableString.Create<EmbaranceResource>($"Permission:{name}");
+}

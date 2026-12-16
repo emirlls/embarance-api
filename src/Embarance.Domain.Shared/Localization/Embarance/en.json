@@ -11,6 +11,22 @@
     "Embarance:Document:EmptyFile": "The file is empty.",
     "Embarance:Document:FileTooLarge": "The file may be at most {maxSizeInMegabytes} MB.",
     "Embarance:Document:DuplicateVersion": "This file has already been uploaded as a version of the document.",
-    "Embarance:Document:NotEditable": "A rejected or archived document cannot be changed."
+    "Embarance:Document:NotEditable": "A rejected or archived document cannot be changed.",
+    "Permission:Embarance.Claims": "Claim files",
+    "Permission:Embarance.Claims.Default": "View claim files",
+    "Permission:Embarance.Claims.ViewAll": "See all claim files",
+    "Permission:Embarance.Claims.Create": "Create claim files",
+    "Permission:Embarance.Claims.Update": "Edit claim files",
+    "Permission:Embarance.Claims.Assign": "Assign claim files",
+    "Permission:Embarance.Claims.ChangeStatus": "Change claim status",
+    "Permission:Embarance.Documents": "Documents",
+    "Permission:Embarance.Documents.Default": "View documents",
+    "Permission:Embarance.Documents.Upload": "Upload documents",
+    "Permission:Embarance.Documents.Download": "Download documents",
+    "Permission:Embarance.Documents.Classify": "Correct document type",
+    "Permission:Embarance.Documents.Reject": "Reject documents",
+    "Permission:Embarance.Documents.Archive": "Archive documents",
+    "Permission:Embarance.AuditLogs": "Audit logs",
+    "Permission:Embarance.AuditLogs.Default": "View audit logs"
   }
 }

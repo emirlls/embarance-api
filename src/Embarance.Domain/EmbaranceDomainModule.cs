@@ -1,4 +1,3 @@
-using Volo.Abp.AuditLogging;
 using Volo.Abp.BlobStoring;
 using Volo.Abp.Domain;
 using Volo.Abp.EventBus;
@@ -16,8 +15,7 @@ namespace Embarance;
     typeof(AbpEventBusModule),
     typeof(AbpIdentityDomainModule),
     typeof(AbpPermissionManagementDomainModule),
-    typeof(AbpTenantManagementDomainModule),
-    typeof(AbpAuditLoggingDomainModule)
+    typeof(AbpTenantManagementDomainModule)
 )]
 public class EmbaranceDomainModule : AbpModule
 {
