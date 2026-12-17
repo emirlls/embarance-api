@@ -8,6 +8,7 @@ using Embarance.Constants;
 using Embarance.Dtos.Claims;
 using Embarance.Mappings;
 using Embarance.Permissions.Claims;
+using Embarance.Permissions.Documents;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
@@ -20,16 +21,19 @@ public class ClaimFileAppService : EmbaranceAppService, IClaimFileAppService
     private readonly IClaimFileRepository _claimFileRepository;
     private readonly ClaimFileManager _claimFileManager;
     private readonly ClaimAccessGuard _accessGuard;
+    private readonly ClaimTimeline _timeline;
 
     public ClaimFileAppService(
         IClaimFileRepository claimFileRepository,
         ClaimFileManager claimFileManager,
-        ClaimAccessGuard accessGuard
+        ClaimAccessGuard accessGuard,
+        ClaimTimeline timeline
     )
     {
         _claimFileRepository = claimFileRepository;
         _claimFileManager = claimFileManager;
         _accessGuard = accessGuard;
+        _timeline = timeline;
     }
 
     public async Task<PagedResultDto<ClaimFileDto>> GetListAsync(ClaimFileListInput input, CancellationToken cancellationToken = default)
@@ -83,13 +87,13 @@ public class ClaimFileAppService : EmbaranceAppService, IClaimFileAppService
         return claim.ToDetailDto();
     }
 
-    public async Task<ListResultDto<ClaimStatusHistoryDto>> GetTimelineAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<ListResultDto<ClaimTimelineEntryDto>> GetTimelineAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await _accessGuard.GetClaimAsync(id, cancellationToken);
         var claim = await _claimFileRepository.FindWithHistoryAsync(id, cancellationToken)
                     ?? throw new BusinessException(ExceptionCodes.Claim.NotFound);
 
-        return new ListResultDto<ClaimStatusHistoryDto>(
-            claim.StatusHistory.OrderBy(h => h.ChangedAt).ThenBy(h => h.Id).Select(h => h.ToDto()).ToList());
+        var canViewSensitiveData = await AuthorizationService.IsGrantedAsync(DocumentPermissions.ViewSensitiveData);
+        return new ListResultDto<ClaimTimelineEntryDto>(await _timeline.GetAsync(claim, canViewSensitiveData, cancellationToken));
     }
 }

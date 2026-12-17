@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Embarance.Analysis;
 using Embarance.Common;
 using Embarance.Constants;
 using Embarance.Enums;
@@ -16,6 +17,9 @@ namespace Embarance.Documents;
 /// </summary>
 public class ClaimDocument : FullAuditedAggregateRoot<Guid>, IMultiTenant
 {
+    /// <summary>Stands for the category among the undecided items of a review.</summary>
+    public const string UndecidedCategory = "category";
+
     public Guid? TenantId { get; private set; }
     public Guid ClaimFileId { get; private set; }
     public DocumentCategory Category { get; private set; }
@@ -26,6 +30,13 @@ public class ClaimDocument : FullAuditedAggregateRoot<Guid>, IMultiTenant
     public DocumentStatus Status { get; private set; }
     public int CurrentVersionNumber { get; private set; }
     public string? RejectionReason { get; private set; }
+    public Guid? RejectedByUserId { get; private set; }
+    public DateTime? RejectedAt { get; private set; }
+
+    /// <summary>When a person last completed the document's review (every doubtful field decided).</summary>
+    public DateTime? ReviewCompletedAt { get; private set; }
+
+    public Guid? ReviewCompletedByUserId { get; private set; }
 
     private readonly List<DocumentVersion> _versions = [];
     public IReadOnlyCollection<DocumentVersion> Versions => _versions;
@@ -70,11 +81,43 @@ public class ClaimDocument : FullAuditedAggregateRoot<Guid>, IMultiTenant
         IsCategoryConfirmed = true;
     }
 
-    public void Reject(string? reason)
+    public void Reject(string? reason, Guid? userId, DateTime now)
     {
         EnsureEditable();
         RejectionReason = TextNormalizer.Optional(reason, nameof(reason), DocumentConstants.RejectionReasonMaxLength);
+        RejectedByUserId = userId;
+        RejectedAt = now;
         Status = DocumentStatus.Rejected;
+    }
+
+    /// <summary>
+    /// A person has checked the document: it leaves review once its category is certain or chosen and every field the
+    /// model was unsure of has a decision. Refused with the undecided field keys ("category" for the category) otherwise.
+    /// </summary>
+    /// <param name="analysis">The newest analysis of the current version.</param>
+    public void CompleteReview(DocumentAnalysis? analysis, IReadOnlyCollection<FieldDecision> decisions, Guid? userId, DateTime now)
+    {
+        if (Status != DocumentStatus.NeedsReview)
+        {
+            throw new BusinessException(ExceptionCodes.Document.NotInReview);
+        }
+
+        var current = decisions.Where(d => d.DocumentVersionId == CurrentVersion?.Id);
+        var undecided = ReviewedFields.Of(analysis, current).Where(f => f.NeedsReview).Select(f => f.Key).ToList();
+        if (analysis?.CategoryNeedsReview == true && !IsCategoryConfirmed)
+        {
+            undecided.Insert(0, UndecidedCategory);
+        }
+
+        if (undecided.Count > 0)
+        {
+            throw new BusinessException(ExceptionCodes.Document.ReviewIncomplete)
+                .WithData(ExceptionDataKeys.Fields, string.Join(", ", undecided));
+        }
+
+        Status = DocumentStatus.Processed;
+        ReviewCompletedByUserId = userId;
+        ReviewCompletedAt = now;
     }
 
     public void Archive()

@@ -11,6 +11,7 @@ namespace Embarance.Documents;
 public class ClaimDocumentTests
 {
     private static readonly DateTime Now = new(2026, 12, 17, 9, 0, 0, DateTimeKind.Utc);
+    private static readonly Guid UserId = Guid.NewGuid();
 
     private static InspectedFile File(string sha = "a") =>
         new("tutanak.pdf", DocumentFileType.Pdf, "application/pdf", 10, sha.PadLeft(DocumentConstants.Sha256Length, '0'));
@@ -75,10 +76,11 @@ public class ClaimDocumentTests
     public void A_rejected_document_cannot_be_changed()
     {
         var document = NewDocument();
-        document.Reject("  okunamıyor ");
+        document.Reject("  okunamıyor ", UserId, Now);
 
         document.Status.ShouldBe(DocumentStatus.Rejected);
         document.RejectionReason.ShouldBe("okunamıyor");
+        (document.RejectedByUserId, document.RejectedAt).ShouldBe((UserId, Now));
         Should.Throw<BusinessException>(() => document.ChangeCategory(DocumentCategory.Invoice))
             .Code.ShouldBe(ExceptionCodes.Document.NotEditable);
         Should.Throw<BusinessException>(() => document.AddVersion(Guid.NewGuid(), File(), "k", null, Now))
@@ -91,7 +93,7 @@ public class ClaimDocumentTests
         var document = NewDocument();
         document.Archive();
 
-        Should.Throw<BusinessException>(() => document.Reject("x")).Code.ShouldBe(ExceptionCodes.Document.NotEditable);
+        Should.Throw<BusinessException>(() => document.Reject("x", null, Now)).Code.ShouldBe(ExceptionCodes.Document.NotEditable);
     }
 
     [Fact]
@@ -151,7 +153,7 @@ public class ClaimDocumentTests
     {
         var document = NewDocument();
         var version = document.AddVersion(Guid.NewGuid(), File(), "key-1", null, Now);
-        document.Reject("okunaksız");
+        document.Reject("okunaksız", null, Now);
 
         document.MarkProcessed(version.Id, needsReview: false);
 

@@ -28,6 +28,29 @@ public static class ExceptionCodes
         public const string NotEditable = $"{Namespace}:Document:NotEditable";
         public const string ProcessingInProgress = $"{Namespace}:Document:ProcessingInProgress";
         public const string AnalysisNotFound = $"{Namespace}:Document:AnalysisNotFound";
+        public const string NotInReview = $"{Namespace}:Document:NotInReview";
+        public const string ReviewIncomplete = $"{Namespace}:Document:ReviewIncomplete";
+    }
+
+    public static class FieldReview
+    {
+        public const string UnknownField = $"{Namespace}:FieldReview:UnknownField";
+        public const string InvalidValue = $"{Namespace}:FieldReview:InvalidValue";
+        public const string NothingToConfirm = $"{Namespace}:FieldReview:NothingToConfirm";
+        public const string ReasonRequired = $"{Namespace}:FieldReview:ReasonRequired";
+    }
+
+    public static class Note
+    {
+        public const string NotFound = $"{Namespace}:Note:NotFound";
+        public const string NotAuthor = $"{Namespace}:Note:NotAuthor";
+    }
+
+    public static class ClaimTask
+    {
+        public const string NotFound = $"{Namespace}:Task:NotFound";
+        public const string AssigneeNotFound = $"{Namespace}:Task:AssigneeNotFound";
+        public const string NotOpen = $"{Namespace}:Task:NotOpen";
     }
 
     public static class Finding

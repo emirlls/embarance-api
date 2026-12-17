@@ -157,7 +157,7 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
     public async Task<ClaimDocumentDto> RejectAsync(Guid id, RejectDocumentDto input, CancellationToken cancellationToken = default)
     {
         var (document, _) = await _accessGuard.GetDocumentAsync(id, cancellationToken);
-        document.Reject(input.Reason);
+        document.Reject(input.Reason, CurrentUser.Id, Clock.Now);
         await _documentRepository.UpdateAsync(document, autoSave: true, cancellationToken);
         await PublishClaimChangedAsync(document.TenantId!.Value, document.ClaimFileId);
         return await ToDtoAsync(document, cancellationToken);

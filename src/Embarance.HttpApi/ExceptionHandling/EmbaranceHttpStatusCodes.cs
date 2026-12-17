@@ -22,6 +22,9 @@ public static class EmbaranceHttpStatusCodes
         [ExceptionCodes.Finding.NotActive] = HttpStatusCode.Conflict,
         [ExceptionCodes.Finding.ReasonRequired] = HttpStatusCode.BadRequest,
         [ExceptionCodes.Finding.InvalidRequirement] = HttpStatusCode.BadRequest,
+        [ExceptionCodes.Note.NotFound] = HttpStatusCode.NotFound,
+        [ExceptionCodes.ClaimTask.NotFound] = HttpStatusCode.NotFound,
+        [ExceptionCodes.Note.NotAuthor] = HttpStatusCode.Forbidden,
 
         // Valid requests that conflict with the current state.
         [ExceptionCodes.Claim.InvalidStatusTransition] = HttpStatusCode.Conflict,
@@ -29,6 +32,9 @@ public static class EmbaranceHttpStatusCodes
         [ExceptionCodes.Document.DuplicateVersion] = HttpStatusCode.Conflict,
         [ExceptionCodes.Document.NotEditable] = HttpStatusCode.Conflict,
         [ExceptionCodes.Document.ProcessingInProgress] = HttpStatusCode.Conflict,
+        [ExceptionCodes.Document.NotInReview] = HttpStatusCode.Conflict,
+        [ExceptionCodes.Document.ReviewIncomplete] = HttpStatusCode.Conflict,
+        [ExceptionCodes.ClaimTask.NotOpen] = HttpStatusCode.Conflict,
 
         // Files the platform does not accept.
         [ExceptionCodes.Document.UnsupportedFileType] = HttpStatusCode.UnsupportedMediaType,

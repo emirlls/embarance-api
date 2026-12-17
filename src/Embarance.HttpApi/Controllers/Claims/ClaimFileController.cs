@@ -56,6 +56,6 @@ public class ClaimFileController : EmbaranceController, IClaimFileAppService
         => _claimFileAppService.ChangeStatusAsync(id, input, cancellationToken);
 
     [HttpGet("{id:guid}/timeline")]
-    public Task<ListResultDto<ClaimStatusHistoryDto>> GetTimelineAsync(Guid id, CancellationToken cancellationToken = default)
+    public Task<ListResultDto<ClaimTimelineEntryDto>> GetTimelineAsync(Guid id, CancellationToken cancellationToken = default)
         => _claimFileAppService.GetTimelineAsync(id, cancellationToken);
 }

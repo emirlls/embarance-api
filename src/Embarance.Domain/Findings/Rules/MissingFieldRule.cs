@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Embarance.Analysis;
 using Embarance.Enums;
 
 namespace Embarance.Findings.Rules;
@@ -28,9 +29,7 @@ public class MissingFieldRule : IClaimRule
                 continue;
             }
 
-            var found = documents.Where(d => d.Analysis is not null)
-                .SelectMany(d => d.Analysis!.Fields.Where(f => f.NormalizedValue is not null).Select(f => f.Key))
-                .ToHashSet();
+            var found = documents.SelectMany(d => d.Fields.Usable().Select(f => f.Key)).ToHashSet();
             var evidence = documents
                 .Select(d => new FindingEvidence(d.Document.Id, d.Document.CurrentVersion!.Id, null, null, null, null, d.Document.Category))
                 .ToList();

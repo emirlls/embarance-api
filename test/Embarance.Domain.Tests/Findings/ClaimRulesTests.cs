@@ -61,7 +61,7 @@ public class ClaimRulesTests
     {
         var scenario = Complete();
         var policy = scenario.Input.Documents.Single(d => d.Document.Category == DocumentCategory.PolicyDocument).Document;
-        policy.Reject("Okunaksız");
+        policy.Reject("Okunaksız", null, DateTime.UtcNow);
 
         Evaluate(scenario).ShouldContain(f => f.Kind == FindingKind.MissingDocument && f.Category == DocumentCategory.PolicyDocument);
     }
@@ -71,7 +71,7 @@ public class ClaimRulesTests
     {
         var scenario = Complete();
         scenario.Add(DocumentCategory.AccidentReport, (FieldKeys.IncidentDate, "31.02.2026", "Tarih 31.02.2026"));
-        scenario.Input.Documents.First(d => d.Document.Category == DocumentCategory.AccidentReport).Document.Reject("ikinci kopya");
+        scenario.Input.Documents.First(d => d.Document.Category == DocumentCategory.AccidentReport).Document.Reject("ikinci kopya", null, DateTime.UtcNow);
 
         var missing = Evaluate(scenario).Where(f => f.Kind == FindingKind.MissingField).ToList();
         missing.Select(f => f.FieldKey).ShouldBe([FieldKeys.IncidentDate, FieldKeys.IncidentLocation, FieldKeys.PlateNumber], ignoreOrder: true);

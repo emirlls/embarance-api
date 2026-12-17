@@ -22,4 +22,7 @@ public static class DocumentPermissions
 
     /// <summary>See highly sensitive extracted values (T.C. kimlik no) unmasked.</summary>
     public const string ViewSensitiveData = $"{GroupName}.{PermissionTypes.ViewSensitiveData}";
+
+    /// <summary>Confirm, correct or reject extracted values and complete a document's review.</summary>
+    public const string ReviewFields = $"{GroupName}.{PermissionTypes.ReviewFields}";
 }

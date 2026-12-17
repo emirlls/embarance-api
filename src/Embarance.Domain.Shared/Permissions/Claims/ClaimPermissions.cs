@@ -22,4 +22,10 @@ public static class ClaimPermissions
 
     /// <summary>Change the tenant's checklist of required documents and fields.</summary>
     public const string ManageRequirements = $"{GroupName}.{PermissionTypes.ManageRequirements}";
+
+    /// <summary>Write notes on the claims the user may see (and delete their own).</summary>
+    public const string AddNotes = $"{GroupName}.{PermissionTypes.AddNotes}";
+
+    /// <summary>Create, change, complete and cancel tasks of the claims the user may see.</summary>
+    public const string ManageTasks = $"{GroupName}.{PermissionTypes.ManageTasks}";
 }
