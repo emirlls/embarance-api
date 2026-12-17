@@ -32,6 +32,7 @@ public class EmbarancePermissionDefinitionProvider : PermissionDefinitionProvide
         AddChild(documentsDefault, DocumentPermissions.Reject);
         AddChild(documentsDefault, DocumentPermissions.Archive);
         AddChild(documentsDefault, DocumentPermissions.Reprocess);
+        AddChild(documentsDefault, DocumentPermissions.ViewSensitiveData);
 
         var auditLogs = context.AddGroup(AuditLogPermissions.GroupName, L(AuditLogPermissions.GroupName));
         Add(auditLogs, AuditLogPermissions.Default);

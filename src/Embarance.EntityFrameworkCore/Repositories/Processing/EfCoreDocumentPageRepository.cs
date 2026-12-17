@@ -32,4 +32,8 @@ public class EfCoreDocumentPageRepository : EfCoreRepository<IEmbaranceDbContext
             .ToListAsync(GetCancellationToken(cancellationToken));
         await DeleteManyAsync(pages, autoSave: true, GetCancellationToken(cancellationToken));
     }
+
+    public async Task<bool> AnyForVersionAsync(Guid documentVersionId, CancellationToken cancellationToken = default)
+        => await (await GetQueryableAsync()).AnyAsync(x => x.DocumentVersionId == documentVersionId, GetCancellationToken(cancellationToken));
+
 }

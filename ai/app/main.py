@@ -11,12 +11,16 @@ import asyncio
 import logging
 import re
 import time
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import FastAPI, File, Request, UploadFile
 from fastapi.responses import JSONResponse
 from starlette.concurrency import run_in_threadpool
 
+from app.analysis.ollama import ChatModel, ModelError, OllamaModel
+from app.analysis.schemas import AnalysisRequest, AnalysisResponse
+from app.analysis.service import DocumentAnalyzer
 from app.config import Settings, get_settings
 from app.errors import ExtractionError
 from app.extraction import DocumentExtractor
@@ -30,13 +34,27 @@ _READ_CHUNK = 1024 * 1024
 logger = logging.getLogger("embarance.ai")
 
 
-def create_app(settings: Settings | None = None, engine: OcrEngine | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, engine: OcrEngine | None = None,
+               model: ChatModel | None = None) -> FastAPI:
     settings = settings or get_settings()
     engine = engine or TesseractOcrEngine(settings.ocr_languages)
+    model = model or OllamaModel(
+        settings.ollama_base_url, settings.model_name, num_ctx=settings.model_num_ctx,
+        num_predict=settings.model_num_predict, num_thread=settings.model_num_thread or None,
+        keep_alive=settings.model_keep_alive)
     extractor = DocumentExtractor(settings, engine)
+    analyzer = DocumentAnalyzer(model)
     slots = asyncio.Semaphore(settings.max_parallel_documents)
 
-    app = FastAPI(title="Embarance AI", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        yield
+        close = getattr(model, "close", None)
+        if close is not None:
+            await close()
+
+    app = FastAPI(title="Embarance AI", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None,
+                  lifespan=lifespan)
 
     @app.middleware("http")
     async def log_request(request: Request, call_next):
@@ -53,6 +71,11 @@ def create_app(settings: Settings | None = None, engine: OcrEngine | None = None
     async def extraction_error(_: Request, error: ExtractionError) -> JSONResponse:
         return JSONResponse(status_code=error.status_code, content={"code": error.code})
 
+    @app.exception_handler(ModelError)
+    async def model_error(_: Request, error: ModelError) -> JSONResponse:
+        logger.warning("Model call failed: %s", error.code)
+        return JSONResponse(status_code=error.status_code, content={"code": error.code})
+
     @app.get("/health/live")
     async def live() -> dict:
         return {"status": "ok"}
@@ -61,13 +84,24 @@ def create_app(settings: Settings | None = None, engine: OcrEngine | None = None
     async def ready() -> JSONResponse:
         if not engine.is_available():
             return JSONResponse(status_code=503, content={"status": "ocr-engine-unavailable"})
-        return JSONResponse(content={"status": "ok", "engine": {"name": engine.name, "version": engine.version}})
+        # Text extraction works without the model; analysis requests wait (503, retried) until it is pulled.
+        return JSONResponse(content={"status": "ok", "engine": {"name": engine.name, "version": engine.version},
+                                     "model": {"name": model.name, "ready": await model.is_ready()}})
 
     @app.post("/v1/documents/extract", response_model=ExtractionResponse, response_model_by_alias=True)
     async def extract(file: Annotated[UploadFile, File()]) -> ExtractionResponse:
         content = await _read_limited(file, settings.max_file_bytes)
         async with slots:
             return await run_in_threadpool(extractor.extract, content)
+
+    @app.post("/v1/documents/analyze", response_model=AnalysisResponse, response_model_by_alias=True)
+    async def analyze(request: AnalysisRequest) -> AnalysisResponse:
+        if sum(len(page.text) for page in request.pages) > settings.max_analysis_characters:
+            raise ExtractionError("TextTooLong", 413)
+        try:
+            return await asyncio.wait_for(analyzer.analyze(request), settings.analysis_timeout_seconds)
+        except TimeoutError as error:
+            raise ExtractionError("AnalysisTimeout", 504) from error
 
     return app
 

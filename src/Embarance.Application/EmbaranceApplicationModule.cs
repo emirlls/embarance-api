@@ -24,7 +24,7 @@ public class EmbaranceApplicationModule : AbpModule
         var configuration = context.Services.GetConfiguration();
         Configure<DocumentProcessingOptions>(configuration.GetSection(DocumentProcessingOptions.SectionName));
 
-        context.Services.AddHttpClient(ProcessingServiceTextExtractor.HttpClientName, (provider, client) =>
+        context.Services.AddHttpClient(ProcessingServiceClient.HttpClientName, (provider, client) =>
         {
             var options = provider.GetRequiredService<IOptions<DocumentProcessingOptions>>().Value;
             client.BaseAddress = new Uri(options.ServiceUrl.TrimEnd('/') + "/");

@@ -19,4 +19,7 @@ public static class DocumentPermissions
 
     /// <summary>Run text extraction again, e.g. after a failure.</summary>
     public const string Reprocess = $"{GroupName}.{PermissionTypes.Reprocess}";
+
+    /// <summary>See highly sensitive extracted values (T.C. kimlik no) unmasked.</summary>
+    public const string ViewSensitiveData = $"{GroupName}.{PermissionTypes.ViewSensitiveData}";
 }

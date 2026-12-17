@@ -5,7 +5,9 @@ using System.Threading;
 using System.Threading.Tasks;
 using Embarance.Access;
 using Embarance.Constants;
+using Embarance.Analysis;
 using Embarance.Documents;
+using Embarance.Dtos.Analysis;
 using Embarance.Dtos.Documents;
 using Embarance.Mappings;
 using Embarance.Permissions.Documents;
@@ -26,6 +28,7 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
     private readonly IDocumentProcessingJobRepository _jobRepository;
     private readonly IDocumentPageRepository _pageRepository;
     private readonly DocumentProcessingManager _processingManager;
+    private readonly IDocumentAnalysisRepository _analysisRepository;
 
     public ClaimDocumentAppService(
         IClaimDocumentRepository documentRepository,
@@ -33,7 +36,8 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
         ClaimAccessGuard accessGuard,
         IDocumentProcessingJobRepository jobRepository,
         IDocumentPageRepository pageRepository,
-        DocumentProcessingManager processingManager
+        DocumentProcessingManager processingManager,
+        IDocumentAnalysisRepository analysisRepository
     )
     {
         _documentRepository = documentRepository;
@@ -42,6 +46,7 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
         _jobRepository = jobRepository;
         _pageRepository = pageRepository;
         _processingManager = processingManager;
+        _analysisRepository = analysisRepository;
     }
 
     [Authorize(DocumentPermissions.Upload)]
@@ -84,7 +89,8 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
         var (document, _) = await _accessGuard.GetDocumentAsync(id, cancellationToken);
         var version = FindVersion(document, versionNumber);
         var pages = await _pageRepository.GetListByVersionAsync(version.Id, cancellationToken);
-        return new ListResultDto<DocumentPageDto>(pages.Select(p => p.ToDto()).ToList());
+        var canViewSensitiveData = await CanViewSensitiveDataAsync();
+        return new ListResultDto<DocumentPageDto>(pages.Select(p => p.ToDto(canViewSensitiveData)).ToList());
     }
 
     [Authorize(DocumentPermissions.Reprocess)]
@@ -94,6 +100,37 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
         var job = await _processingManager.ReprocessAsync(document, cancellationToken);
         await _documentRepository.UpdateAsync(document, autoSave: true, cancellationToken);
         return document.ToDto(job);
+    }
+
+    public async Task<DocumentAnalysisDto> GetAnalysisAsync(Guid id, int? versionNumber, CancellationToken cancellationToken = default)
+    {
+        var (document, _) = await _accessGuard.GetDocumentAsync(id, cancellationToken);
+        var version = FindVersion(document, versionNumber);
+        var analysis = (await _analysisRepository.GetLatestByVersionsAsync([version.Id], cancellationToken)).SingleOrDefault()
+                       ?? throw new BusinessException(ExceptionCodes.Document.AnalysisNotFound);
+        return analysis.ToDto(version.VersionNumber, await CanViewSensitiveDataAsync());
+    }
+
+    public async Task<ListResultDto<ClaimExtractedFieldDto>> GetClaimExtractedFieldsAsync(Guid claimId,
+        CancellationToken cancellationToken = default)
+    {
+        var claim = await _accessGuard.GetClaimAsync(claimId, cancellationToken);
+        // Rejected and archived documents are no evidence for the claim.
+        var documents = (await _documentRepository.GetListByClaimAsync(claim.Id, cancellationToken))
+            .Where(d => d.IsEditable && d.CurrentVersion is not null)
+            .OrderBy(d => d.CreationTime)
+            .ToList();
+        var analyses = (await _analysisRepository.GetLatestByVersionsAsync(
+                documents.Select(d => d.CurrentVersion!.Id).ToList(), cancellationToken))
+            .ToDictionary(a => a.DocumentVersionId);
+        var canViewSensitiveData = await CanViewSensitiveDataAsync();
+
+        return new ListResultDto<ClaimExtractedFieldDto>(documents
+            .Where(d => analyses.ContainsKey(d.CurrentVersion!.Id))
+            .SelectMany(d => analyses[d.CurrentVersion!.Id].Fields
+                .OrderBy(f => f.PageNumber).ThenBy(f => f.Key)
+                .Select(f => f.ToClaimFieldDto(analyses[d.CurrentVersion!.Id], d, d.CurrentVersion!, canViewSensitiveData)))
+            .ToList());
     }
 
     [Authorize(DocumentPermissions.Download)]
@@ -132,6 +169,8 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
         await _documentRepository.UpdateAsync(document, autoSave: true, cancellationToken);
         return await ToDtoAsync(document, cancellationToken);
     }
+
+    private Task<bool> CanViewSensitiveDataAsync() => AuthorizationService.IsGrantedAsync(DocumentPermissions.ViewSensitiveData);
 
     private async Task<ClaimDocumentDto> ToDtoAsync(ClaimDocument document, CancellationToken cancellationToken)
     {

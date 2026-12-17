@@ -36,11 +36,11 @@ public class ProcessingServiceTextExtractorTests
     {
         var handler = new StubHandler(respond);
         var factory = Substitute.For<IHttpClientFactory>();
-        factory.CreateClient(ProcessingServiceTextExtractor.HttpClientName)
+        factory.CreateClient(ProcessingServiceClient.HttpClientName)
             .Returns(_ => new HttpClient(handler) { BaseAddress = new Uri("http://ai:8000/") });
         var correlation = Substitute.For<ICorrelationIdProvider>();
         correlation.Get().Returns("corr-1");
-        return (new ProcessingServiceTextExtractor(factory, correlation), handler);
+        return (new ProcessingServiceTextExtractor(new ProcessingServiceClient(factory, correlation)), handler);
     }
 
     private static Task<HttpResponseMessage> Json(HttpStatusCode status, string json)
@@ -79,7 +79,7 @@ public class ProcessingServiceTextExtractorTests
     {
         var (extractor, _) = Create(_ => Json(status, body));
 
-        var error = await Should.ThrowAsync<DocumentExtractionException>(() => ExtractAsync(extractor));
+        var error = await Should.ThrowAsync<DocumentProcessingException>(() => ExtractAsync(extractor));
 
         (error.ErrorCode, error.IsTransient).ShouldBe((code, false));
     }
@@ -92,7 +92,7 @@ public class ProcessingServiceTextExtractorTests
     {
         var (extractor, _) = Create(_ => Json(status, "{}"));
 
-        var error = await Should.ThrowAsync<DocumentExtractionException>(() => ExtractAsync(extractor));
+        var error = await Should.ThrowAsync<DocumentProcessingException>(() => ExtractAsync(extractor));
 
         (error.ErrorCode, error.IsTransient).ShouldBe((code, true));
     }
@@ -102,7 +102,7 @@ public class ProcessingServiceTextExtractorTests
     {
         var (extractor, _) = Create(_ => throw new HttpRequestException("connection refused"));
 
-        var error = await Should.ThrowAsync<DocumentExtractionException>(() => ExtractAsync(extractor));
+        var error = await Should.ThrowAsync<DocumentProcessingException>(() => ExtractAsync(extractor));
 
         (error.ErrorCode, error.IsTransient).ShouldBe((ProcessingConstants.ErrorCodes.ServiceUnavailable, true));
     }
@@ -112,7 +112,7 @@ public class ProcessingServiceTextExtractorTests
     {
         var (extractor, _) = Create(_ => throw new TaskCanceledException("timeout"));
 
-        var error = await Should.ThrowAsync<DocumentExtractionException>(() => ExtractAsync(extractor));
+        var error = await Should.ThrowAsync<DocumentProcessingException>(() => ExtractAsync(extractor));
 
         (error.ErrorCode, error.IsTransient).ShouldBe((ProcessingConstants.ErrorCodes.Timeout, true));
     }
@@ -125,7 +125,7 @@ public class ProcessingServiceTextExtractorTests
     {
         var (extractor, _) = Create(_ => Json(HttpStatusCode.OK, body));
 
-        var error = await Should.ThrowAsync<DocumentExtractionException>(() => ExtractAsync(extractor));
+        var error = await Should.ThrowAsync<DocumentProcessingException>(() => ExtractAsync(extractor));
 
         error.ErrorCode.ShouldBe(ProcessingConstants.ErrorCodes.InvalidResponse);
     }

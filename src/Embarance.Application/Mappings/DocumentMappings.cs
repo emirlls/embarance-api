@@ -25,6 +25,7 @@ public static class DocumentMappings
     public static DocumentProcessingDto ToDto(this DocumentProcessingJob job, ClaimDocument document) => new()
     {
         VersionNumber = document.Versions.FirstOrDefault(v => v.Id == job.DocumentVersionId)?.VersionNumber ?? 0,
+        Stage = job.Stage,
         Status = job.Status,
         AttemptCount = job.AttemptCount,
         NextAttemptAt = job.Status == ProcessingJobStatus.Pending ? job.NextAttemptAt : null,
@@ -33,15 +34,15 @@ public static class DocumentMappings
         LastErrorCode = job.LastErrorCode
     };
 
-    public static DocumentPageDto ToDto(this DocumentPage page) => new()
+    public static DocumentPageDto ToDto(this DocumentPage page, bool canViewSensitiveData) => new()
     {
         PageNumber = page.PageNumber,
         Method = page.Method,
-        Text = page.Text,
+        Text = canViewSensitiveData ? page.Text : SensitiveText.MaskNationalIds(page.Text),
         OcrConfidence = page.OcrConfidence,
         Blocks = page.Blocks.Select(b => new DocumentTextBlockDto
         {
-            Text = b.Text, X = b.X, Y = b.Y, Width = b.Width, Height = b.Height, Confidence = b.Confidence
+            Text = canViewSensitiveData ? b.Text : SensitiveText.MaskNationalIds(b.Text), X = b.X, Y = b.Y, Width = b.Width, Height = b.Height, Confidence = b.Confidence
         }).ToList()
     };
 

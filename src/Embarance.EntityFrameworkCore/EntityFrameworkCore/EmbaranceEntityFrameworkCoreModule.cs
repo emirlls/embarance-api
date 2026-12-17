@@ -1,3 +1,5 @@
+using Embarance.Analysis;
+using Embarance.Repositories.Analysis;
 using Embarance.Claims;
 using Embarance.Documents;
 using Embarance.Repositories.Claims;
@@ -25,6 +27,7 @@ public class EmbaranceEntityFrameworkCoreModule : AbpModule
             options.AddRepository<ClaimDocument, EfCoreClaimDocumentRepository>();
             options.AddRepository<DocumentProcessingJob, EfCoreDocumentProcessingJobRepository>();
             options.AddRepository<DocumentPage, EfCoreDocumentPageRepository>();
+            options.AddRepository<DocumentAnalysis, EfCoreDocumentAnalysisRepository>();
         });
     }
 }

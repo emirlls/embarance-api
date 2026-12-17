@@ -10,7 +10,8 @@ public class DocumentProcessingJobTests
 {
     private static readonly DateTime Now = new(2026, 12, 17, 9, 0, 0, DateTimeKind.Utc);
 
-    private static DocumentProcessingJob NewJob() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Now);
+    private static DocumentProcessingJob NewJob() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+        ProcessingStage.TextExtraction, Now);
 
     [Fact]
     public void A_new_job_is_pending_and_due_at_once()
@@ -91,6 +92,23 @@ public class DocumentProcessingJobTests
         willRetry.ShouldBeFalse();
         job.Status.ShouldBe(ProcessingJobStatus.Failed);
         job.CompletedAt.ShouldBe(Now.AddHours(1));
+    }
+
+    [Fact]
+    public void Analysis_is_retried_longer_so_a_model_restart_does_not_fail_the_document()
+    {
+        var job = new DocumentProcessingJob(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), ProcessingStage.Analysis, Now);
+        var now = Now;
+        for (var attempt = 1; attempt < ProcessingConstants.MaxAttemptsFor(ProcessingStage.Analysis); attempt++)
+        {
+            job.Start(now).ShouldBeTrue();
+            job.Fail(ProcessingConstants.ErrorCodes.ServiceUnavailable, isTransient: true, now).ShouldBeTrue();
+            now = job.NextAttemptAt;
+        }
+
+        ProcessingConstants.MaxAttemptsFor(ProcessingStage.Analysis).ShouldBeGreaterThan(ProcessingConstants.MaxAttemptsFor(ProcessingStage.TextExtraction));
+        job.Start(now).ShouldBeTrue();
+        job.Fail(ProcessingConstants.ErrorCodes.ServiceUnavailable, isTransient: true, now).ShouldBeFalse();
     }
 
     [Fact]

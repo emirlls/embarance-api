@@ -46,6 +46,9 @@ services:
       dockerfile: Dockerfile
     environment:
       EMBARANCE_AI_MAX_PARALLEL_DOCUMENTS: ${AI_MAX_PARALLEL_DOCUMENTS:-1}
+      EMBARANCE_AI_OLLAMA_BASE_URL: http://ollama:11434
+      EMBARANCE_AI_MODEL_NAME: ${AI_MODEL:-qwen3:1.7b}
+      EMBARANCE_AI_MODEL_NUM_THREAD: ${AI_MODEL_THREADS:-0}
     expose:
       - "8000"
     healthcheck:
@@ -59,6 +62,38 @@ services:
       - /tmp
     mem_limit: ${AI_MEM_LIMIT:-1536m}
     restart: unless-stopped
+
+  ollama:
+    # Local language model runtime for classification and field extraction. Internal only: documents never leave
+    # the server. CPU-only; the model stays loaded for OLLAMA_KEEP_ALIVE after the last request.
+    image: ollama/ollama:${OLLAMA_VERSION:-0.40.22}
+    environment:
+      OLLAMA_KEEP_ALIVE: 30m
+      OLLAMA_NUM_PARALLEL: 1
+      OLLAMA_MAX_LOADED_MODELS: 1
+    volumes:
+      - ollama_data:/root/.ollama
+    expose:
+      - "11434"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      start_period: 20s
+      retries: 3
+    mem_limit: ${OLLAMA_MEM_LIMIT:-4g}
+    restart: unless-stopped
+
+  ollama-init:
+    # Pulls the model once (it is kept in the volume); analysis requests are retried until it is there.
+    image: ollama/ollama:${OLLAMA_VERSION:-0.40.22}
+    entrypoint: ["ollama", "pull", "${AI_MODEL:-qwen3:1.7b}"]
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    depends_on:
+      ollama:
+        condition: service_healthy
+    restart: "no"
 
   api:
     build:
@@ -111,4 +146,6 @@ volumes:
   postgres_data:
   rabbitmq_data:
   documents_data:
+  ollama_data:
+    name: embarance_ollama_data
   dataprotection_data:

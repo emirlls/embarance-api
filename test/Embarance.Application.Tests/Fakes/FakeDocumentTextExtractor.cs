@@ -20,7 +20,7 @@ public class FakeDocumentTextExtractor : IDocumentTextExtractor, ISingletonDepen
     public void Returns(DocumentTextExtraction result) => _answers.Enqueue(() => result);
 
     public void Throws(string errorCode, bool isTransient)
-        => _answers.Enqueue(() => throw new DocumentExtractionException(errorCode, isTransient));
+        => _answers.Enqueue(() => throw new DocumentProcessingException(errorCode, isTransient));
 
     public void Reset()
     {

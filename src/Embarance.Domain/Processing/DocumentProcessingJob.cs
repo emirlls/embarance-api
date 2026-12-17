@@ -8,7 +8,7 @@ using Volo.Abp.MultiTenancy;
 namespace Embarance.Processing;
 
 /// <summary>
-/// One request to extract the text of a document version, with its attempts. Transient failures (the processing
+/// One processing step (<see cref="ProcessingStage"/>) of a document version, with its attempts. Transient failures (the processing
 /// service is down or slow) are retried with a growing delay; permanent ones (a corrupt file) are not. A running job
 /// holds a lease, so a job whose worker died is picked up again.
 /// </summary>
@@ -17,6 +17,7 @@ public class DocumentProcessingJob : CreationAuditedAggregateRoot<Guid>, IMultiT
     public Guid? TenantId { get; private set; }
     public Guid ClaimDocumentId { get; private set; }
     public Guid DocumentVersionId { get; private set; }
+    public ProcessingStage Stage { get; private set; }
     public ProcessingJobStatus Status { get; private set; }
     public int AttemptCount { get; private set; }
     public DateTime NextAttemptAt { get; private set; }
@@ -31,9 +32,10 @@ public class DocumentProcessingJob : CreationAuditedAggregateRoot<Guid>, IMultiT
     {
     }
 
-    internal DocumentProcessingJob(Guid id, Guid tenantId, Guid claimDocumentId, Guid documentVersionId, DateTime now)
-        : base(id)
+    internal DocumentProcessingJob(Guid id, Guid tenantId, Guid claimDocumentId, Guid documentVersionId,
+        ProcessingStage stage, DateTime now) : base(id)
     {
+        Stage = stage;
         TenantId = Check.NotDefaultOrNull<Guid>(tenantId, nameof(tenantId));
         ClaimDocumentId = Check.NotDefaultOrNull<Guid>(claimDocumentId, nameof(claimDocumentId));
         DocumentVersionId = Check.NotDefaultOrNull<Guid>(documentVersionId, nameof(documentVersionId));
@@ -61,7 +63,7 @@ public class DocumentProcessingJob : CreationAuditedAggregateRoot<Guid>, IMultiT
             return false;
         }
 
-        if (AttemptCount >= ProcessingConstants.MaxAttempts)
+        if (AttemptCount >= ProcessingConstants.MaxAttemptsFor(Stage))
         {
             Finish(ProcessingJobStatus.Failed, ProcessingConstants.ErrorCodes.Interrupted, now);
             return false;
@@ -86,7 +88,7 @@ public class DocumentProcessingJob : CreationAuditedAggregateRoot<Guid>, IMultiT
     public bool Fail(string errorCode, bool isTransient, DateTime now)
     {
         EnsureRunning();
-        if (isTransient && AttemptCount < ProcessingConstants.MaxAttempts)
+        if (isTransient && AttemptCount < ProcessingConstants.MaxAttemptsFor(Stage))
         {
             Status = ProcessingJobStatus.Pending;
             LastErrorCode = Truncate(errorCode, ProcessingConstants.ErrorCodeMaxLength);

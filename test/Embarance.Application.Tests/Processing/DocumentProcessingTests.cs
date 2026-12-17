@@ -16,6 +16,7 @@ namespace Embarance.Processing;
 public class DocumentProcessingTests : EmbaranceApplicationTestBase
 {
     private FakeDocumentTextExtractor Extractor => GetRequiredService<FakeDocumentTextExtractor>();
+    private FakeDocumentAnalyzer Analyzer => GetRequiredService<FakeDocumentAnalyzer>();
     private RecordingProcessingEventsHandler ProcessingEvents => GetRequiredService<RecordingProcessingEventsHandler>();
     private DocumentProcessingJobRunner Runner => GetRequiredService<DocumentProcessingJobRunner>();
     private TestClock Clock => GetRequiredService<TestClock>();
@@ -23,7 +24,16 @@ public class DocumentProcessingTests : EmbaranceApplicationTestBase
     public DocumentProcessingTests()
     {
         Extractor.Reset();
+        Analyzer.Reset();
         Clock.Offset = TimeSpan.Zero;
+    }
+
+    /// <summary>Runs the worker until nothing is due: text extraction, then the analysis it queues.</summary>
+    private async Task ProcessAllAsync()
+    {
+        while (await Runner.RunDueJobsAsync() > 0)
+        {
+        }
     }
 
     private async Task<ClaimDocumentDto> GetDocumentAsync(Guid id, TestUser? as_ = null)
@@ -54,6 +64,7 @@ public class DocumentProcessingTests : EmbaranceApplicationTestBase
 
         var processing = (await GetDocumentAsync(document.Id)).Processing.ShouldNotBeNull();
         processing.Status.ShouldBe(ProcessingJobStatus.Pending);
+        processing.Stage.ShouldBe(ProcessingStage.TextExtraction);
         processing.VersionNumber.ShouldBe(1);
         processing.AttemptCount.ShouldBe(0);
     }
@@ -66,11 +77,18 @@ public class DocumentProcessingTests : EmbaranceApplicationTestBase
 
         (await Runner.RunDueJobsAsync()).ShouldBe(1);
 
+        // The text is in; the document stays in processing until it is analyzed.
+        var extractedOnly = await GetDocumentAsync(document.Id);
+        extractedOnly.Status.ShouldBe(DocumentStatus.Processing);
+        (extractedOnly.Processing!.Stage, extractedOnly.Processing.Status).ShouldBe((ProcessingStage.Analysis, ProcessingJobStatus.Pending));
+        Extractor.Calls.ShouldHaveSingleItem().Content.ShouldBe(PdfContent);
+
+        await ProcessAllAsync();
+
         var processed = await GetDocumentAsync(document.Id);
         processed.Status.ShouldBe(DocumentStatus.Processed);
-        processed.Processing!.Status.ShouldBe(ProcessingJobStatus.Succeeded);
+        (processed.Processing!.Stage, processed.Processing.Status).ShouldBe((ProcessingStage.Analysis, ProcessingJobStatus.Succeeded));
         processed.Processing.AttemptCount.ShouldBe(1);
-        Extractor.Calls.ShouldHaveSingleItem().Content.ShouldBe(PdfContent);
 
         using (LoginAs(TestUsers.Manager))
         {
@@ -91,7 +109,7 @@ public class DocumentProcessingTests : EmbaranceApplicationTestBase
     {
         var document = await UploadToNewClaimAsync();
         Extractor.Returns(FakeDocumentTextExtractor.ScannedPage("RUHSAT", 0.92));
-        await Runner.RunDueJobsAsync();
+        await ProcessAllAsync();
 
         using (LoginAs(TestUsers.Manager))
         {
@@ -109,9 +127,11 @@ public class DocumentProcessingTests : EmbaranceApplicationTestBase
     public async Task An_unreliable_result_sends_the_document_to_review(string warning)
     {
         var document = await UploadToNewClaimAsync();
-        Extractor.Returns(FakeDocumentTextExtractor.OnePage("", warning));
+        Extractor.Returns(warning == ProcessingConstants.Warnings.NoTextFound
+            ? FakeDocumentTextExtractor.OnePage("", warning)
+            : FakeDocumentTextExtractor.ScannedPage("KAZA TESPIT", 0.4) with { Warnings = [warning] });
 
-        await Runner.RunDueJobsAsync();
+        await ProcessAllAsync();
 
         (await GetDocumentAsync(document.Id)).Status.ShouldBe(DocumentStatus.NeedsReview);
         ProcessingEvents.Extracted.Single(e => e.ClaimDocumentId == document.Id).NeedsReview.ShouldBeTrue();
@@ -123,7 +143,7 @@ public class DocumentProcessingTests : EmbaranceApplicationTestBase
         var document = await UploadToNewClaimAsync();
         Extractor.Throws(ProcessingConstants.ErrorCodes.ServiceUnavailable, isTransient: true);
 
-        await Runner.RunDueJobsAsync();
+        await ProcessAllAsync();
 
         var waiting = await GetDocumentAsync(document.Id);
         waiting.Status.ShouldBe(DocumentStatus.Queued);
@@ -132,10 +152,10 @@ public class DocumentProcessingTests : EmbaranceApplicationTestBase
         (await Runner.RunDueJobsAsync()).ShouldBe(0);
 
         await RunLaterAsync(ProcessingConstants.RetryBaseDelay + TimeSpan.FromSeconds(1));
+        await ProcessAllAsync();
 
-        var processed = await GetDocumentAsync(document.Id);
-        processed.Status.ShouldBe(DocumentStatus.Processed);
-        processed.Processing!.AttemptCount.ShouldBe(2);
+        (await GetDocumentAsync(document.Id)).Status.ShouldBe(DocumentStatus.Processed);
+        Extractor.Calls.Count.ShouldBe(2);
     }
 
     [Fact]
@@ -182,7 +202,7 @@ public class DocumentProcessingTests : EmbaranceApplicationTestBase
         }
 
         Extractor.Returns(FakeDocumentTextExtractor.OnePage("YENI SURUM"));
-        await Runner.RunDueJobsAsync();
+        await ProcessAllAsync();
 
         Extractor.Calls.ShouldHaveSingleItem().Content.ShouldBe(OtherPdfContent);
         var current = await GetDocumentAsync(document.Id);
@@ -201,6 +221,7 @@ public class DocumentProcessingTests : EmbaranceApplicationTestBase
         var documentB = await UploadToNewClaimAsync(TestUsers.OtherTenantManager);
 
         (await Runner.RunDueJobsAsync()).ShouldBe(2);
+        await ProcessAllAsync();
 
         (await GetDocumentAsync(documentA.Id, TestUsers.Manager)).Status.ShouldBe(DocumentStatus.Processed);
         (await GetDocumentAsync(documentB.Id, TestUsers.OtherTenantManager)).Status.ShouldBe(DocumentStatus.Processed);
@@ -234,7 +255,7 @@ public class DocumentProcessingTests : EmbaranceApplicationTestBase
             queued.Processing!.Status.ShouldBe(ProcessingJobStatus.Pending);
         }
 
-        await Runner.RunDueJobsAsync();
+        await ProcessAllAsync();
         (await GetDocumentAsync(document.Id)).Status.ShouldBe(DocumentStatus.Processed);
     }
 

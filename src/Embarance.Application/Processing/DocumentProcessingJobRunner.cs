@@ -5,10 +5,10 @@ using System.Threading;
 using System.Threading.Tasks;
 using Embarance.Constants;
 using Embarance.Documents;
+using Embarance.Enums;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
-using Volo.Abp.BlobStoring;
 using Volo.Abp.Data;
 using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Entities;
@@ -20,7 +20,7 @@ namespace Embarance.Processing;
 
 /// <summary>
 /// Runs due processing jobs of every tenant. Each job runs in its tenant, in three steps: start it (one transaction,
-/// so the document shows "processing"), extract the text (no transaction is held during the slow call), then store
+/// so the document shows "processing"), run its stage's work (no transaction is held during the slow call), then store
 /// the outcome (one transaction). Document content and extracted text are never logged.
 /// </summary>
 public class DocumentProcessingJobRunner : ITransientDependency
@@ -28,8 +28,7 @@ public class DocumentProcessingJobRunner : ITransientDependency
     private readonly IDocumentProcessingJobRepository _jobRepository;
     private readonly IClaimDocumentRepository _documentRepository;
     private readonly DocumentProcessingManager _processingManager;
-    private readonly IDocumentTextExtractor _extractor;
-    private readonly IBlobContainer<ClaimDocumentContainer> _blobContainer;
+    private readonly IReadOnlyDictionary<ProcessingStage, IDocumentProcessingStep> _steps;
     private readonly IUnitOfWorkManager _unitOfWorkManager;
     private readonly ICurrentTenant _currentTenant;
     private readonly IDataFilter _dataFilter;
@@ -42,8 +41,7 @@ public class DocumentProcessingJobRunner : ITransientDependency
         IDocumentProcessingJobRepository jobRepository,
         IClaimDocumentRepository documentRepository,
         DocumentProcessingManager processingManager,
-        IDocumentTextExtractor extractor,
-        IBlobContainer<ClaimDocumentContainer> blobContainer,
+        IEnumerable<IDocumentProcessingStep> steps,
         IUnitOfWorkManager unitOfWorkManager,
         ICurrentTenant currentTenant,
         IDataFilter dataFilter,
@@ -54,8 +52,7 @@ public class DocumentProcessingJobRunner : ITransientDependency
         _jobRepository = jobRepository;
         _documentRepository = documentRepository;
         _processingManager = processingManager;
-        _extractor = extractor;
-        _blobContainer = blobContainer;
+        _steps = steps.ToDictionary(step => step.Stage);
         _unitOfWorkManager = unitOfWorkManager;
         _currentTenant = currentTenant;
         _dataFilter = dataFilter;
@@ -101,40 +98,44 @@ public class DocumentProcessingJobRunner : ITransientDependency
             return false;
         }
 
-        DocumentTextExtraction? result = null;
+        var (item, stage) = started.Value;
+        ProcessingCompletion? completion = null;
         string? errorCode = null;
         var isTransient = false;
         try
         {
-            await using var content = await _blobContainer.GetOrNullAsync(started.Value.StorageKey, cancellationToken);
-            if (content is null)
-            {
-                (errorCode, isTransient) = (ProcessingConstants.ErrorCodes.FileUnavailable, false);
-                Logger.LogError("The stored file of job {JobId} is missing.", jobId);
-            }
-            else
-            {
-                result = await _extractor.ExtractAsync(started.Value.FileName, content, cancellationToken);
-            }
+            completion = await _steps[stage].RunAsync(item, cancellationToken);
         }
-        catch (DocumentExtractionException exception)
+        catch (DocumentProcessingException exception)
         {
             (errorCode, isTransient) = (exception.ErrorCode, exception.IsTransient);
-            Logger.LogWarning("Text extraction of job {JobId} failed: {ErrorCode} (transient: {IsTransient})",
-                jobId, errorCode, isTransient);
+            Logger.LogWarning("{Stage} of job {JobId} failed: {ErrorCode} (transient: {IsTransient})",
+                stage, jobId, errorCode, isTransient);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             (errorCode, isTransient) = (ProcessingConstants.ErrorCodes.Unexpected, true);
-            Logger.LogError(exception, "Text extraction of job {JobId} failed unexpectedly.", jobId);
+            Logger.LogError(exception, "{Stage} of job {JobId} failed unexpectedly.", stage, jobId);
         }
 
-        await FinishAsync(jobId, result, errorCode, isTransient, cancellationToken);
+        try
+        {
+            await FinishAsync(jobId, completion, errorCode, isTransient, cancellationToken);
+        }
+        catch (Exception exception) when (completion is not null
+                                          && exception is not OperationCanceledException and not AbpDbConcurrencyException)
+        {
+            // The result could not be stored (its transaction is rolled back): fail the job instead of leaving it
+            // running until its lease ends, and go on with the batch.
+            Logger.LogError(exception, "Storing the {Stage} result of job {JobId} failed.", stage, jobId);
+            await FinishAsync(jobId, completion: null, ProcessingConstants.ErrorCodes.Unexpected, isTransient: false, cancellationToken);
+        }
+
         return true;
     }
 
-    /// <returns>The stored file to read, or <c>null</c> when there is nothing to run.</returns>
-    private async Task<(string StorageKey, string FileName)?> StartAsync(Guid jobId, CancellationToken cancellationToken)
+    /// <returns>What the job works on, or <c>null</c> when there is nothing to run.</returns>
+    private async Task<(ProcessingWorkItem Item, ProcessingStage Stage)?> StartAsync(Guid jobId, CancellationToken cancellationToken)
     {
         try
         {
@@ -143,7 +144,7 @@ public class DocumentProcessingJobRunner : ITransientDependency
             var document = await _documentRepository.FindAsync(job.ClaimDocumentId, includeDetails: true, cancellationToken);
             var now = _clock.Now;
 
-            (string, string)? file = null;
+            (ProcessingWorkItem, ProcessingStage)? work = null;
             if (!job.Start(now))
             {
                 // Not due any more (another worker took it), or it was interrupted on its last attempt.
@@ -159,7 +160,9 @@ public class DocumentProcessingJobRunner : ITransientDependency
             else
             {
                 document.MarkProcessing(job.DocumentVersionId);
-                file = (document.CurrentVersion.StorageKey, document.CurrentVersion.FileName);
+                var version = document.CurrentVersion;
+                work = (new ProcessingWorkItem(job.Id, document.Id, version.Id, version.StorageKey, version.FileName,
+                    document.IsCategoryConfirmed ? document.Category : null), job.Stage);
             }
 
             await _jobRepository.UpdateAsync(job, cancellationToken: cancellationToken);
@@ -169,7 +172,7 @@ public class DocumentProcessingJobRunner : ITransientDependency
             }
 
             await unitOfWork.CompleteAsync(cancellationToken);
-            return file;
+            return work;
         }
         catch (AbpDbConcurrencyException)
         {
@@ -178,16 +181,16 @@ public class DocumentProcessingJobRunner : ITransientDependency
         }
     }
 
-    private async Task FinishAsync(Guid jobId, DocumentTextExtraction? result, string? errorCode, bool isTransient,
+    private async Task FinishAsync(Guid jobId, ProcessingCompletion? completion, string? errorCode, bool isTransient,
         CancellationToken cancellationToken)
     {
         using var unitOfWork = _unitOfWorkManager.Begin(requiresNew: true, isTransactional: true);
         var job = await _jobRepository.GetAsync(jobId, cancellationToken: cancellationToken);
         var document = await _documentRepository.FindAsync(job.ClaimDocumentId, includeDetails: true, cancellationToken);
 
-        if (result is not null && document is not null)
+        if (completion is not null && document is not null)
         {
-            await _processingManager.CompleteAsync(job, document, result, cancellationToken);
+            await completion(job, document, cancellationToken);
         }
         else
         {

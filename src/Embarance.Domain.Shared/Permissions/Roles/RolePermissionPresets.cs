@@ -31,7 +31,7 @@ public static class RolePermissionPresets
         ClaimPermissions.Assign, ClaimPermissions.ChangeStatus,
         DocumentPermissions.Default, DocumentPermissions.Upload, DocumentPermissions.Download,
         DocumentPermissions.Classify, DocumentPermissions.Reject, DocumentPermissions.Archive,
-        DocumentPermissions.Reprocess, AuditLogPermissions.Default
+        DocumentPermissions.Reprocess, DocumentPermissions.ViewSensitiveData, AuditLogPermissions.Default
     ];
 
     private static readonly string[] AuditorPermissions =

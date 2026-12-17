@@ -1,5 +1,6 @@
 using Embarance.Claims;
 using Embarance.Documents;
+using Embarance.Analysis;
 using Embarance.Processing;
 using Embarance.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -58,6 +59,8 @@ public class EmbaranceHttpApiHostDbContext :
     public DbSet<DocumentVersion> DocumentVersions { get; set; } = default!;
     public DbSet<DocumentProcessingJob> DocumentProcessingJobs { get; set; } = default!;
     public DbSet<DocumentPage> DocumentPages { get; set; } = default!;
+    public DbSet<DocumentAnalysis> DocumentAnalyses { get; set; } = default!;
+    public DbSet<ExtractedField> ExtractedFields { get; set; } = default!;
     public DbSet<OutgoingEventRecord> OutgoingEvents { get; set; } = default!;
     public DbSet<IncomingEventRecord> IncomingEvents { get; set; } = default!;
 

@@ -1,3 +1,4 @@
+using Embarance.Analysis;
 using System;
 using System.Linq;
 using System.Threading;
@@ -56,6 +57,8 @@ public class EmbaranceApplicationTestModule : AbpModule
         context.Services.AddSingleton<TestClock>();
         context.Services.Replace(ServiceDescriptor.Singleton<IDocumentTextExtractor>(provider =>
             provider.GetRequiredService<FakeDocumentTextExtractor>()));
+        context.Services.Replace(ServiceDescriptor.Singleton<IDocumentAnalyzer>(provider =>
+            provider.GetRequiredService<FakeDocumentAnalyzer>()));
         context.Services.Replace(ServiceDescriptor.Singleton<IClock>(provider => provider.GetRequiredService<TestClock>()));
         context.Services.Replace(ServiceDescriptor.Singleton<IDynamicPermissionDefinitionStore, NullDynamicPermissionDefinitionStore>());
         context.Services.Replace(ServiceDescriptor.Transient<IPermissionChecker, RolePermissionChecker>());

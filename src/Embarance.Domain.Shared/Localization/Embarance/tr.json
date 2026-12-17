@@ -13,6 +13,7 @@
     "Embarance:Document:DuplicateVersion": "Bu dosya belgenin bir sürümü olarak zaten yüklenmiş.",
     "Embarance:Document:NotEditable": "Reddedilmiş veya arşivlenmiş belge değiştirilemez.",
     "Embarance:Document:ProcessingInProgress": "Belge zaten işleniyor.",
+    "Embarance:Document:AnalysisNotFound": "Belge henüz analiz edilmedi.",
     "Permission:Embarance.Claims": "Hasar dosyaları",
     "Permission:Embarance.Claims.Default": "Hasar dosyalarını görüntüleme",
     "Permission:Embarance.Claims.ViewAll": "Tüm dosyaları görme",
@@ -28,6 +29,7 @@
     "Permission:Embarance.Documents.Reject": "Belge reddetme",
     "Permission:Embarance.Documents.Archive": "Belge arşivleme",
     "Permission:Embarance.Documents.Reprocess": "Belgeyi yeniden işleme",
+    "Permission:Embarance.Documents.ViewSensitiveData": "Hassas çıkarılmış verileri görme",
     "Permission:Embarance.AuditLogs": "Denetim kayıtları",
     "Permission:Embarance.AuditLogs.Default": "Denetim kayıtlarını görüntüleme"
   }

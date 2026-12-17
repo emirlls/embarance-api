@@ -15,8 +15,17 @@ public class DocumentProcessingWorker : AsyncPeriodicBackgroundWorkerBase
         Timer.Period = (int)options.Value.WorkerPeriod.TotalMilliseconds;
     }
 
+    private bool _backfilled;
+
     protected override async Task DoWorkAsync(PeriodicBackgroundWorkerContext workerContext)
     {
+        if (!_backfilled)
+        {
+            await workerContext.ServiceProvider.GetRequiredService<AnalysisBackfill>()
+                .QueueMissingAsync(workerContext.CancellationToken);
+            _backfilled = true;
+        }
+
         await workerContext.ServiceProvider.GetRequiredService<DocumentProcessingJobRunner>()
             .RunDueJobsAsync(workerContext.CancellationToken);
     }
