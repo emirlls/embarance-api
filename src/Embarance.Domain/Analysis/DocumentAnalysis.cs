@@ -25,6 +25,9 @@ public class DocumentAnalysis : CreationAuditedAggregateRoot<Guid>, IMultiTenant
     public ClassificationMethod ClassificationMethod { get; private set; }
     public bool CategoryNeedsReview { get; private set; }
     public bool NeedsReview { get; private set; }
+
+    /// <summary>The page text is missing or its OCR quality is too low to rely on.</summary>
+    public bool HasPoorText { get; private set; }
     public string ModelName { get; private set; } = default!;
     public string PromptVersion { get; private set; } = default!;
 
@@ -76,11 +79,11 @@ public class DocumentAnalysis : CreationAuditedAggregateRoot<Guid>, IMultiTenant
             _fields.Add(new ExtractedField(newId(), TenantId, Id, definition, field, sourceFound));
         }
 
-        var poorText = pages.All(p => !TextFold.HasText(p.Text))
-                       || pages.Any(p => p.OcrConfidence < ProcessingConstants.LowOcrConfidence);
+        HasPoorText = pages.All(p => !TextFold.HasText(p.Text))
+                      || pages.Any(p => p.OcrConfidence < ProcessingConstants.LowOcrConfidence);
         var partial = result.Warnings.Contains(ProcessingConstants.Warnings.TextTruncatedForModel)
                       || result.Warnings.Contains(ProcessingConstants.Warnings.ModelAnswerInvalid);
-        NeedsReview = CategoryNeedsReview || poorText || partial || _fields.Any(f => f.NeedsReview);
+        NeedsReview = CategoryNeedsReview || HasPoorText || partial || _fields.Any(f => f.NeedsReview);
     }
 
     private static string Truncate(string value, int maxLength) => value.Length <= maxLength ? value : value[..maxLength];

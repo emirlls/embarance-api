@@ -23,6 +23,8 @@ public class EmbarancePermissionDefinitionProvider : PermissionDefinitionProvide
         AddChild(claimsDefault, ClaimPermissions.Update);
         AddChild(claimsDefault, ClaimPermissions.Assign);
         AddChild(claimsDefault, ClaimPermissions.ChangeStatus);
+        AddChild(claimsDefault, ClaimPermissions.ReviewFindings);
+        AddChild(claimsDefault, ClaimPermissions.ManageRequirements);
 
         var documents = context.AddGroup(DocumentPermissions.GroupName, L(DocumentPermissions.GroupName));
         var documentsDefault = Add(documents, DocumentPermissions.Default);

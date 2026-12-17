@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using Embarance.EntityFrameworkCore;
 using Embarance.Fakes;
+using Embarance.Findings;
 using Embarance.Processing;
 using Embarance.Security;
 using Microsoft.Data.Sqlite;
@@ -59,6 +60,8 @@ public class EmbaranceApplicationTestModule : AbpModule
             provider.GetRequiredService<FakeDocumentTextExtractor>()));
         context.Services.Replace(ServiceDescriptor.Singleton<IDocumentAnalyzer>(provider =>
             provider.GetRequiredService<FakeDocumentAnalyzer>()));
+        context.Services.Replace(ServiceDescriptor.Singleton<IClaimSummarizer>(provider =>
+            provider.GetRequiredService<FakeClaimSummarizer>()));
         context.Services.Replace(ServiceDescriptor.Singleton<IClock>(provider => provider.GetRequiredService<TestClock>()));
         context.Services.Replace(ServiceDescriptor.Singleton<IDynamicPermissionDefinitionStore, NullDynamicPermissionDefinitionStore>());
         context.Services.Replace(ServiceDescriptor.Transient<IPermissionChecker, RolePermissionChecker>());

@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using Embarance.Findings;
 using Embarance.Processing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,5 +36,6 @@ public class EmbaranceApplicationModule : AbpModule
     public override async Task OnApplicationInitializationAsync(ApplicationInitializationContext context)
     {
         await context.AddBackgroundWorkerAsync<DocumentProcessingWorker>();
+        await context.AddBackgroundWorkerAsync<ClaimAnalysisWorker>();
     }
 }

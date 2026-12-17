@@ -29,4 +29,12 @@ public static class ExceptionCodes
         public const string ProcessingInProgress = $"{Namespace}:Document:ProcessingInProgress";
         public const string AnalysisNotFound = $"{Namespace}:Document:AnalysisNotFound";
     }
+
+    public static class Finding
+    {
+        public const string NotFound = $"{Namespace}:Finding:NotFound";
+        public const string NotActive = $"{Namespace}:Finding:NotActive";
+        public const string ReasonRequired = $"{Namespace}:Finding:ReasonRequired";
+        public const string InvalidRequirement = $"{Namespace}:Finding:InvalidRequirement";
+    }
 }

@@ -123,8 +123,9 @@ public class DocumentAnalysisTests
     {
         var (document, versionId) = NewDocument();
 
-        Analyze(document, versionId, Result("AccidentReport", 0.9), Pages(document.Id, versionId, ocr: 0.4))
-            .NeedsReview.ShouldBeTrue();
+        var blurred = Analyze(document, versionId, Result("AccidentReport", 0.9), Pages(document.Id, versionId, ocr: 0.4));
+        (blurred.NeedsReview, blurred.HasPoorText).ShouldBe((true, true));
+        Analyze(document, versionId, Result("AccidentReport", 0.9)).HasPoorText.ShouldBeFalse();
         Analyze(document, versionId, Result("AccidentReport", 0.9), Pages(document.Id, versionId, text: " "))
             .NeedsReview.ShouldBeTrue();
     }

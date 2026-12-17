@@ -1,6 +1,7 @@
 using Embarance.Claims;
 using Embarance.Constants;
 using Embarance.Documents;
+using Embarance.Findings;
 using Embarance.Analysis;
 using Embarance.Processing;
 using Microsoft.EntityFrameworkCore;
@@ -21,4 +22,7 @@ public interface IEmbaranceDbContext : IEfCoreDbContext
     DbSet<DocumentPage> DocumentPages { get; }
     DbSet<DocumentAnalysis> DocumentAnalyses { get; }
     DbSet<ExtractedField> ExtractedFields { get; }
+    DbSet<ClaimFinding> ClaimFindings { get; }
+    DbSet<ClaimAnalysis> ClaimAnalyses { get; }
+    DbSet<ClaimRequirementSet> ClaimRequirementSets { get; }
 }

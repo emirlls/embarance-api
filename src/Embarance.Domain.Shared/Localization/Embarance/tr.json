@@ -30,6 +30,8 @@
     "Permission:Embarance.Documents.Archive": "Belge arşivleme",
     "Permission:Embarance.Documents.Reprocess": "Belgeyi yeniden işleme",
     "Permission:Embarance.Documents.ViewSensitiveData": "Hassas çıkarılmış verileri görme",
+    "Permission:Embarance.Claims.ReviewFindings": "Bulguları inceleme",
+    "Permission:Embarance.Claims.ManageRequirements": "Gerekli belge listesini yönetme",
     "Permission:Embarance.AuditLogs": "Denetim kayıtları",
     "Permission:Embarance.AuditLogs.Default": "Denetim kayıtlarını görüntüleme"
   }

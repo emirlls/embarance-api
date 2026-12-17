@@ -16,4 +16,10 @@ public static class ClaimPermissions
     public const string Update = $"{GroupName}.{PermissionTypes.Update}";
     public const string Assign = $"{GroupName}.{PermissionTypes.Assign}";
     public const string ChangeStatus = $"{GroupName}.{PermissionTypes.ChangeStatus}";
+
+    /// <summary>Confirm or dismiss findings (missing items, differences) of the claims the user may see.</summary>
+    public const string ReviewFindings = $"{GroupName}.{PermissionTypes.ReviewFindings}";
+
+    /// <summary>Change the tenant's checklist of required documents and fields.</summary>
+    public const string ManageRequirements = $"{GroupName}.{PermissionTypes.ManageRequirements}";
 }

@@ -1,7 +1,8 @@
-"""Embarance document processing service: page text extraction (PDF text layer, OCR for scans and photos).
+"""Embarance document processing service: page text extraction (PDF text layer, OCR for scans and photos), document
+analysis and the claim incident summary with the local model.
 
-Stateless and internal: it sees one file per request, never the database, the document store or tenant data
-(spec §5.1, §5.5). Status codes are the contract with the .NET worker: 413/415/422 are permanent and not retried,
+Stateless and internal: it sees one file, one document's pages or one claim's facts per request, never the database,
+the document store or other tenant data (spec §5.1, §5.5). Status codes are the contract with the .NET worker: 413/415/422 are permanent and not retried,
 503/504 are transient. File contents and extracted text are never logged.
 """
 
@@ -26,6 +27,8 @@ from app.errors import ExtractionError
 from app.extraction import DocumentExtractor
 from app.ocr import OcrEngine, TesseractOcrEngine
 from app.schemas import ExtractionResponse
+from app.summary.schemas import SummaryRequest, SummaryResponse
+from app.summary.service import ClaimSummarizer
 
 CORRELATION_HEADER = "X-Correlation-Id"
 _CORRELATION_ID = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
@@ -44,6 +47,7 @@ def create_app(settings: Settings | None = None, engine: OcrEngine | None = None
         keep_alive=settings.model_keep_alive)
     extractor = DocumentExtractor(settings, engine)
     analyzer = DocumentAnalyzer(model)
+    summarizer = ClaimSummarizer(model)
     slots = asyncio.Semaphore(settings.max_parallel_documents)
 
     @asynccontextmanager
@@ -102,6 +106,13 @@ def create_app(settings: Settings | None = None, engine: OcrEngine | None = None
             return await asyncio.wait_for(analyzer.analyze(request), settings.analysis_timeout_seconds)
         except TimeoutError as error:
             raise ExtractionError("AnalysisTimeout", 504) from error
+
+    @app.post("/v1/claims/summarize", response_model=SummaryResponse, response_model_by_alias=True)
+    async def summarize(request: SummaryRequest) -> SummaryResponse:
+        try:
+            return await asyncio.wait_for(summarizer.summarize(request), settings.analysis_timeout_seconds)
+        except TimeoutError as error:
+            raise ExtractionError("SummaryTimeout", 504) from error
 
     return app
 

@@ -28,7 +28,7 @@ public static class RolePermissionPresets
     public static readonly IReadOnlyList<string> AllEmbarancePermissions =
     [
         ClaimPermissions.Default, ClaimPermissions.ViewAll, ClaimPermissions.Create, ClaimPermissions.Update,
-        ClaimPermissions.Assign, ClaimPermissions.ChangeStatus,
+        ClaimPermissions.Assign, ClaimPermissions.ChangeStatus, ClaimPermissions.ReviewFindings, ClaimPermissions.ManageRequirements,
         DocumentPermissions.Default, DocumentPermissions.Upload, DocumentPermissions.Download,
         DocumentPermissions.Classify, DocumentPermissions.Reject, DocumentPermissions.Archive,
         DocumentPermissions.Reprocess, DocumentPermissions.ViewSensitiveData, AuditLogPermissions.Default
@@ -50,7 +50,7 @@ public static class RolePermissionPresets
 
     private static readonly string[] ClaimsAdjusterPermissions =
     [
-        ClaimPermissions.Default, ClaimPermissions.Update, ClaimPermissions.ChangeStatus,
+        ClaimPermissions.Default, ClaimPermissions.Update, ClaimPermissions.ChangeStatus, ClaimPermissions.ReviewFindings,
         DocumentPermissions.Default, DocumentPermissions.Download, DocumentPermissions.Upload,
         DocumentPermissions.Classify, DocumentPermissions.Reject, DocumentPermissions.Reprocess
     ];

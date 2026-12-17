@@ -16,4 +16,6 @@ public static class PermissionTypes
     public const string Archive = "Archive";
     public const string Reprocess = "Reprocess";
     public const string ViewSensitiveData = "ViewSensitiveData";
+    public const string ReviewFindings = "ReviewFindings";
+    public const string ManageRequirements = "ManageRequirements";
 }
