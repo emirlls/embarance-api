@@ -5,7 +5,7 @@ namespace Embarance.Dtos.Platform;
 
 public class OrganizationSignUpDto
 {
-    /// <summary>The code used to sign in, such as <c>demo-sigorta</c>.</summary>
+    /// <summary>The code used to sign in, such as <c>leylek-sigorta</c>.</summary>
     [Required]
     [StringLength(OrganizationConstants.CodeMaxLength, MinimumLength = OrganizationConstants.CodeMinLength)]
     [RegularExpression(OrganizationConstants.CodePattern)]
