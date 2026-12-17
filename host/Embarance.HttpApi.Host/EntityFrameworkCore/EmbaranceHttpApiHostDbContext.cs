@@ -3,6 +3,7 @@ using Embarance.Documents;
 using Embarance.Findings;
 using Embarance.Analysis;
 using Embarance.Processing;
+using Embarance.Identity;
 using Embarance.Reviews;
 using Embarance.Extensions;
 using Microsoft.EntityFrameworkCore;
@@ -69,6 +70,7 @@ public class EmbaranceHttpApiHostDbContext :
     public DbSet<FieldDecision> FieldDecisions { get; set; } = default!;
     public DbSet<ClaimNote> ClaimNotes { get; set; } = default!;
     public DbSet<ClaimTask> ClaimTasks { get; set; } = default!;
+    public DbSet<OrganizationMembership> OrganizationMemberships { get; set; } = default!;
     public DbSet<OutgoingEventRecord> OutgoingEvents { get; set; } = default!;
     public DbSet<IncomingEventRecord> IncomingEvents { get; set; } = default!;
 

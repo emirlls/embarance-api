@@ -23,11 +23,19 @@ public class HttpApiContractTests
     private static readonly string[] PublicControllers = ["OrganizationSignUpController"];
     private static readonly string[] PublicServices = ["OrganizationSignUpAppService"];
 
+    /// <summary>
+    /// Endpoints any signed-in account may call whatever its organizations: listing its own organizations and opening
+    /// another one. They act on the caller's own account only. Adding to this list is a security decision.
+    /// </summary>
+    private static readonly string[] AccountControllers = ["MyOrganizationController"];
+    private static readonly string[] AccountServices = ["MyOrganizationAppService"];
+
     [Fact]
     public void Every_controller_action_requires_a_permission()
     {
         var controllers = HttpApiAssembly.GetTypes()
-            .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract && !PublicControllers.Contains(t.Name))
+            .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract && !PublicControllers.Contains(t.Name)
+                        && !AccountControllers.Contains(t.Name))
             .ToList();
         controllers.ShouldNotBeEmpty();
 
@@ -48,7 +56,8 @@ public class HttpApiContractTests
     {
         // The service is the last gate: a controller added later, or a call from a consumer, still meets the check.
         var services = typeof(EmbaranceApplicationModule).Assembly.GetTypes()
-            .Where(t => t.IsClass && !t.IsAbstract && typeof(IApplicationService).IsAssignableFrom(t) && !PublicServices.Contains(t.Name))
+            .Where(t => t.IsClass && !t.IsAbstract && typeof(IApplicationService).IsAssignableFrom(t) && !PublicServices.Contains(t.Name)
+                        && !AccountServices.Contains(t.Name))
             .ToList();
         services.ShouldNotBeEmpty();
 
@@ -64,6 +73,18 @@ public class HttpApiContractTests
             .GetCustomAttribute<AllowAnonymousAttribute>().ShouldNotBeNull();
         typeof(EmbaranceApplicationModule).Assembly.GetTypes().Single(t => t.Name == PublicServices[0])
             .GetCustomAttribute<AllowAnonymousAttribute>().ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void The_account_endpoints_need_a_signed_in_caller()
+    {
+        foreach (var type in AccountControllers.Select(name => HttpApiAssembly.GetTypes().Single(t => t.Name == name))
+                     .Concat(AccountServices.Select(name => typeof(EmbaranceApplicationModule).Assembly.GetTypes().Single(t => t.Name == name))))
+        {
+            type.GetCustomAttribute<AuthorizeAttribute>().ShouldNotBeNull(type.Name);
+            type.GetCustomAttribute<AllowAnonymousAttribute>().ShouldBeNull(type.Name);
+            type.GetMethods().Where(m => m.GetCustomAttribute<AllowAnonymousAttribute>() is not null).ShouldBeEmpty(type.Name);
+        }
     }
 
     [Fact]

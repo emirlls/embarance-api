@@ -1,73 +1,42 @@
 using System.Threading.Tasks;
-using Embarance.Constants;
 using Embarance.Dtos.Platform;
-using Embarance.Settings;
-using Embarance.Tenancy;
+using Embarance.Identity;
+using Embarance.Services.Organizations;
 using Microsoft.AspNetCore.Authorization;
-using Volo.Abp;
-using Volo.Abp.MultiTenancy;
-using Volo.Abp.Settings;
-using Volo.Abp.TenantManagement;
 
 namespace Embarance.Services.Platform;
 
 /// <summary>
-/// The one public service: anyone may ask whether sign-up is open and, while it is, open an organization. The
-/// organization is opened on the platform side whatever organization header the visitor sends.
+/// The one public service: anyone may ask whether sign-up is open and, while it is, open an account and an
+/// organization it administers. Both are opened on the platform side whatever organization header is sent.
 /// </summary>
 [AllowAnonymous]
 public class OrganizationSignUpAppService : EmbaranceAppService, IOrganizationSignUpAppService
 {
-    private readonly IOrganizationProvisioner _provisioner;
-    private readonly ITenantRepository _tenantRepository;
-    private readonly ITenantNormalizer _tenantNormalizer;
-    private readonly AdminPasswordPolicy _passwordPolicy;
+    private readonly SelfServiceOrganizations _organizations;
+    private readonly IPlatformAccountDirectory _accounts;
 
-    public OrganizationSignUpAppService(
-        IOrganizationProvisioner provisioner,
-        ITenantRepository tenantRepository,
-        ITenantNormalizer tenantNormalizer,
-        AdminPasswordPolicy passwordPolicy)
+    public OrganizationSignUpAppService(SelfServiceOrganizations organizations, IPlatformAccountDirectory accounts)
     {
-        _provisioner = provisioner;
-        _tenantRepository = tenantRepository;
-        _tenantNormalizer = tenantNormalizer;
-        _passwordPolicy = passwordPolicy;
+        _organizations = organizations;
+        _accounts = accounts;
     }
 
-    public async Task<SignUpStatusDto> GetStatusAsync() => new() { IsEnabled = await IsEnabledAsync() };
+    public async Task<SignUpStatusDto> GetStatusAsync() => new() { IsEnabled = await _organizations.IsEnabledAsync() };
 
     public async Task<OrganizationSignUpResultDto> RegisterAsync(OrganizationSignUpDto input)
     {
         using (CurrentTenant.Change(null))
         {
-            if (!await IsEnabledAsync())
-            {
-                throw new BusinessException(ExceptionCodes.SignUp.Disabled);
-            }
-
-            if (await _tenantRepository.FindByNameAsync(_tenantNormalizer.NormalizeName(input.OrganizationCode)!) is not null)
-            {
-                throw new BusinessException(ExceptionCodes.SignUp.OrganizationCodeTaken);
-            }
-
-            await _passwordPolicy.CheckAsync(input.EmailAddress, input.Password);
-
-            var organizationId = await _provisioner.OpenAsync(input.OrganizationCode, input.EmailAddress, input.Password);
+            await _organizations.EnsureCanOpenAsync(input.OrganizationCode);
+            var account = await _accounts.CreateAsync(new NewAccount(input.UserName, input.EmailAddress, input.Password));
+            var organizationId = await _organizations.OpenAsync(input.OrganizationCode, account.Id);
             return new OrganizationSignUpResultDto
             {
                 OrganizationId = organizationId,
                 OrganizationCode = input.OrganizationCode,
-                UserName = OrganizationConstants.AdminUserName
+                UserName = account.UserName
             };
-        }
-    }
-
-    private async Task<bool> IsEnabledAsync()
-    {
-        using (CurrentTenant.Change(null))
-        {
-            return await SettingProvider.IsTrueAsync(EmbaranceSettings.OrganizationSignUpEnabled);
         }
     }
 }

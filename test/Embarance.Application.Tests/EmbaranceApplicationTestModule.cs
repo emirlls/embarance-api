@@ -5,6 +5,7 @@ using System.Threading;
 using Embarance.EntityFrameworkCore;
 using Embarance.Fakes;
 using Embarance.Findings;
+using Embarance.Identity;
 using Embarance.Processing;
 using Embarance.Security;
 using Microsoft.Data.Sqlite;
@@ -14,7 +15,10 @@ using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using NSubstitute;
+using Volo.Abp;
 using Volo.Abp.Auditing;
+using Volo.Abp.MultiTenancy;
+using Volo.Abp.Threading;
 using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.BackgroundWorkers;
 using Volo.Abp.BlobStoring;
@@ -31,7 +35,8 @@ namespace Embarance;
 
 /// <summary>
 /// The real application and EF Core layers on an in-memory SQLite database; object storage is in memory and the
-/// event bus is local. Users and tenants live in the host database, so their repositories are substitutes.
+/// event bus is local. Accounts and tenants live in the host database, so their repositories are stand-ins; each test
+/// user is an active member of its own organization with its role.
 /// </summary>
 [DependsOn(
     typeof(EmbaranceApplicationModule),
@@ -68,7 +73,6 @@ public class EmbaranceApplicationTestModule : AbpModule
         context.Services.Replace(ServiceDescriptor.Transient<IPermissionChecker, RolePermissionChecker>());
         context.Services.TryAddSingleton(_ => Substitute.For<ITenantRepository>());
         // The identity manager checks passwords here; its other stores are never reached in these tests.
-        context.Services.TryAddSingleton(_ => Substitute.For<IIdentityRoleRepository>());
         context.Services.TryAddSingleton(_ => Substitute.For<IOrganizationUnitRepository>());
         context.Services.TryAddSingleton(_ => Substitute.For<IIdentityLinkUserRepository>());
         context.Services.AddSingleton<RecordingOrganizationProvisioner>();
@@ -81,29 +85,35 @@ public class EmbaranceApplicationTestModule : AbpModule
             provider.GetRequiredService<InMemorySettingStore>()));
         // The test database has no audit tables; tests set what the audit store answers.
         context.Services.Replace(ServiceDescriptor.Singleton(_ => Substitute.For<Volo.Abp.AuditLogging.IAuditLogRepository>()));
-        context.Services.Replace(ServiceDescriptor.Singleton(_ => CreateUserRepository()));
+        context.Services.Replace(ServiceDescriptor.Singleton(_ => InMemoryAccounts.CreateRepository()));
+        context.Services.TryAddSingleton(_ => Substitute.For<IIdentityRoleRepository>().WithNoDefaultRoles());
+        context.Services.AddSingleton<RecordingPermissionGrantor>();
+        context.Services.AddHttpContextAccessor();
+        context.Services.Replace(ServiceDescriptor.Transient<Embarance.Identity.IMembershipPermissionGrantor>(provider =>
+            provider.GetRequiredService<RecordingPermissionGrantor>()));
 
         var connection = CreateDatabaseAndGetConnection();
         Configure<AbpDbContextOptions>(options =>
             options.Configure(configurationContext => configurationContext.DbContextOptions.UseSqlite(connection)));
     }
 
-    /// <summary>Knows exactly the test users, each in its own tenant.</summary>
-    private static IIdentityUserRepository CreateUserRepository()
+    public override void OnApplicationInitialization(ApplicationInitializationContext context)
     {
-        var repository = Substitute.For<IIdentityUserRepository>();
-        repository.FindAsync(Arg.Any<Guid>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
-            .Returns(call =>
+        var services = context.ServiceProvider;
+        var currentTenant = services.GetRequiredService<ICurrentTenant>();
+        var memberships = services.GetRequiredService<IOrganizationMembershipRepository>();
+        var joinedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        using var unitOfWork = services.GetRequiredService<IUnitOfWorkManager>().Begin();
+        foreach (var user in TestUsers.All)
+        {
+            using (currentTenant.Change(user.TenantId))
             {
-                var user = TestUsers.All.FirstOrDefault(u => u.Id == call.ArgAt<Guid>(0));
-                return user is null ? null : new IdentityUser(user.Id, user.UserName, $"{user.UserName}@example.test", user.TenantId);
-            });
-        // Like the real repository the list holds active and inactive users; it ignores the tenant filter here, so
-        // services must not rely on it alone.
-        repository.GetListAsync().ReturnsForAnyArgs(_ => TestUsers.All
-            .Select(u => new IdentityUser(u.Id, u.UserName, $"{u.UserName}@example.test", u.TenantId))
-            .ToList());
-        return repository;
+                AsyncHelper.RunSync(() => memberships.InsertAsync(
+                    new OrganizationMembership(Guid.NewGuid(), user.TenantId!.Value, user.Id, user.Role!.Value, joinedAt)));
+            }
+        }
+
+        AsyncHelper.RunSync(() => unitOfWork.CompleteAsync());
     }
 
     private static SqliteConnection CreateDatabaseAndGetConnection()

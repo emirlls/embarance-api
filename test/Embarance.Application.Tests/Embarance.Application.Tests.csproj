@@ -11,6 +11,7 @@
     <ProjectReference Include="..\..\src\Embarance.Application\Embarance.Application.csproj" />
     <ProjectReference Include="..\..\src\Embarance.EntityFrameworkCore\Embarance.EntityFrameworkCore.csproj" />
     <ProjectReference Include="..\..\src\Embarance.HttpApi\Embarance.HttpApi.csproj" />
+    <ProjectReference Include="..\..\host\Embarance.HttpApi.Host\Embarance.HttpApi.Host.csproj" />
     <ProjectReference Include="..\Embarance.TestBase\Embarance.TestBase.csproj" />
   </ItemGroup>
 </Project>

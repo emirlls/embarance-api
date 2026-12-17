@@ -2,10 +2,10 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Embarance.Constants;
+using Embarance.Identity;
 using Embarance.Enums;
 using Volo.Abp;
 using Volo.Abp.Domain.Services;
-using Volo.Abp.Identity;
 
 namespace Embarance.Claims;
 
@@ -14,17 +14,17 @@ public class ClaimFileManager : DomainService
 {
     private readonly IClaimFileRepository _claimFileRepository;
     private readonly IClaimNumberSequenceRepository _sequenceRepository;
-    private readonly IIdentityUserRepository _userRepository;
+    private readonly IOrganizationMembershipRepository _membershipRepository;
 
     public ClaimFileManager(
         IClaimFileRepository claimFileRepository,
         IClaimNumberSequenceRepository sequenceRepository,
-        IIdentityUserRepository userRepository
+        IOrganizationMembershipRepository membershipRepository
     )
     {
         _claimFileRepository = claimFileRepository;
         _sequenceRepository = sequenceRepository;
-        _userRepository = userRepository;
+        _membershipRepository = membershipRepository;
     }
 
     public async Task<ClaimFile> CreateAsync(ClaimDetails details, ClaimPriority priority, DateTime? slaDueAt,
@@ -43,8 +43,7 @@ public class ClaimFileManager : DomainService
     {
         if (userId.HasValue)
         {
-            var user = await _userRepository.FindAsync(userId.Value, includeDetails: false, cancellationToken);
-            if (user is null || !user.IsActive || user.TenantId != claim.TenantId)
+            if (!await _membershipRepository.IsActiveMemberAsync(userId.Value, cancellationToken))
             {
                 throw new BusinessException(ExceptionCodes.Claim.AssigneeNotFound);
             }

@@ -3,20 +3,20 @@ using System.Threading;
 using System.Threading.Tasks;
 using Embarance.Claims;
 using Embarance.Constants;
+using Embarance.Identity;
 using Volo.Abp;
 using Volo.Abp.Domain.Services;
-using Volo.Abp.Identity;
 
 namespace Embarance.Reviews;
 
 /// <summary>Creates tasks and notes on open claims and assigns tasks only to active users of the claim's tenant.</summary>
 public class ClaimReviewManager : DomainService
 {
-    private readonly IIdentityUserRepository _userRepository;
+    private readonly IOrganizationMembershipRepository _membershipRepository;
 
-    public ClaimReviewManager(IIdentityUserRepository userRepository)
+    public ClaimReviewManager(IOrganizationMembershipRepository membershipRepository)
     {
-        _userRepository = userRepository;
+        _membershipRepository = membershipRepository;
     }
 
     public async Task<ClaimTask> CreateTaskAsync(ClaimFile claim, string title, string? description, Guid? assigneeId,
@@ -32,8 +32,7 @@ public class ClaimReviewManager : DomainService
     {
         if (userId.HasValue)
         {
-            var user = await _userRepository.FindAsync(userId.Value, includeDetails: false, cancellationToken);
-            if (user is null || !user.IsActive || user.TenantId != task.TenantId)
+            if (!await _membershipRepository.IsActiveMemberAsync(userId.Value, cancellationToken))
             {
                 throw new BusinessException(ExceptionCodes.ClaimTask.AssigneeNotFound);
             }

@@ -44,6 +44,7 @@ using Volo.Abp.Identity.EntityFrameworkCore;
 using Volo.Abp.Localization;
 using Volo.Abp.Modularity;
 using Volo.Abp.MultiTenancy;
+using Embarance.MultiTenancy;
 using Volo.Abp.OpenIddict;
 using Volo.Abp.OpenIddict.EntityFrameworkCore;
 using Volo.Abp.PermissionManagement;
@@ -143,6 +144,7 @@ public class EmbaranceHttpApiHostModule : AbpModule
 
         Configure<AbpClockOptions>(options => options.Kind = DateTimeKind.Utc);
         Configure<AbpMultiTenancyOptions>(options => options.IsEnabled = true);
+        Configure<AbpTenantResolveOptions>(OrganizationMemberTenantResolveContributor.ReplaceCurrentUserContributor);
         Configure<AbpLocalizationOptions>(options =>
         {
             options.Languages.Add(new LanguageInfo("tr", "tr", "Türkçe"));
@@ -362,6 +364,7 @@ public class EmbaranceHttpApiHostModule : AbpModule
         app.UseAuthentication();
         app.UseAbpOpenIddictValidation();
         app.UseMultiTenancy();
+        app.UseMiddleware<OrganizationMemberClaimsMiddleware>();
         app.UseUnitOfWork();
         app.UseDynamicClaims();
         app.UseAuthorization();

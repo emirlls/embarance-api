@@ -57,6 +57,17 @@
     "Embarance:SignUp:Disabled": "Signing up new organizations is turned off. The platform administrator can open your organization.",
     "Embarance:SignUp:OrganizationCodeTaken": "This organization code is in use. Choose another code.",
     "Permission:Embarance.Platform": "Platform",
-    "Permission:Embarance.Platform.Settings": "Manage platform settings"
+    "Permission:Embarance.Platform.Settings": "Manage platform settings",
+    "Embarance:Account:UserNameTaken": "This user name belongs to another account. Choose another user name.",
+    "Embarance:Account:EmailTaken": "An account with this e-mail address already exists. If it is yours, sign in and open the new organization from there.",
+    "Embarance:Account:NotFound": "No account has this user name or e-mail address.",
+    "Embarance:Membership:NotFound": "Member not found.",
+    "Embarance:Membership:InvalidRole": "Invalid role.",
+    "Embarance:Membership:AlreadyMember": "This account is already an active member of the organization.",
+    "Embarance:Membership:OwnMembership": "You cannot change your own membership; another administrator can.",
+    "Embarance:Membership:LastAdmin": "The organization's last administrator cannot be removed or demoted. Make another member an administrator first.",
+    "Permission:Embarance.Members": "Members",
+    "Permission:Embarance.Members.Default": "View members",
+    "Permission:Embarance.Members.Manage": "Manage members"
   }
 }
