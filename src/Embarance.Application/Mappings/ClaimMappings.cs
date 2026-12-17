@@ -17,15 +17,6 @@ public static class ClaimMappings
         return dto;
     }
 
-    public static ClaimStatusHistoryDto ToDto(this ClaimStatusHistory history) => new()
-    {
-        FromStatus = history.FromStatus,
-        ToStatus = history.ToStatus,
-        ChangedByUserId = history.ChangedByUserId,
-        Note = history.Note,
-        ChangedAt = history.ChangedAt
-    };
-
     public static ClaimDetails ToDetails(this ClaimFileDetailsInput input) => new(
         input.ExternalReference, input.PolicyNumber, input.InsuredName, input.PlateNumber,
         input.IncidentDate, input.IncidentLocation, input.Description);

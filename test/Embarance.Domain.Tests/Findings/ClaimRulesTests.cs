@@ -61,7 +61,7 @@ public class ClaimRulesTests
     {
         var scenario = Complete();
         var policy = scenario.Input.Documents.Single(d => d.Document.Category == DocumentCategory.PolicyDocument).Document;
-        policy.Reject("Okunaksız");
+        policy.Reject("Okunaksız", null, DateTime.UtcNow);
 
         Evaluate(scenario).ShouldContain(f => f.Kind == FindingKind.MissingDocument && f.Category == DocumentCategory.PolicyDocument);
     }
@@ -71,7 +71,7 @@ public class ClaimRulesTests
     {
         var scenario = Complete();
         scenario.Add(DocumentCategory.AccidentReport, (FieldKeys.IncidentDate, "31.02.2026", "Tarih 31.02.2026"));
-        scenario.Input.Documents.First(d => d.Document.Category == DocumentCategory.AccidentReport).Document.Reject("ikinci kopya");
+        scenario.Input.Documents.First(d => d.Document.Category == DocumentCategory.AccidentReport).Document.Reject("ikinci kopya", null, DateTime.UtcNow);
 
         var missing = Evaluate(scenario).Where(f => f.Kind == FindingKind.MissingField).ToList();
         missing.Select(f => f.FieldKey).ShouldBe([FieldKeys.IncidentDate, FieldKeys.IncidentLocation, FieldKeys.PlateNumber], ignoreOrder: true);
@@ -92,6 +92,29 @@ public class ClaimRulesTests
 
         var unreadable = Evaluate(scenario).Where(f => f.Kind == FindingKind.UnreadableDocument).ToList();
         unreadable.Select(f => f.Evidence.Single().ClaimDocumentId).ShouldBe([failed.Id, blurred.Id], ignoreOrder: true);
+    }
+
+    [Fact]
+    public void An_owner_name_read_without_turkish_letters_is_the_same_person()
+    {
+        var scenario = new ClaimScenario(new ClaimDetails { InsuredName = "Ali Şahin Çelik" });
+        scenario.Add(DocumentCategory.VehicleRegistration, (FieldKeys.FullName, "ALI SAHIN CELIK", "Sahibi ALI SAHIN CELIK"));
+        scenario.Add(DocumentCategory.PolicyDocument, (FieldKeys.FullName, "ALİ ŞAHİN ÇELİK", "Sigortalı ALİ ŞAHİN ÇELİK"));
+
+        Evaluate(scenario).ShouldNotContain(f => f.RuleCode == ClaimRuleCodes.OwnerMismatch);
+    }
+
+    [Fact]
+    public void A_required_document_that_could_not_be_read_is_one_finding_not_one_per_missing_field()
+    {
+        var scenario = new ClaimScenario();
+        var failed = scenario.AddUnanalyzed(DocumentCategory.AccidentReport);
+        failed.MarkProcessingFailed(failed.CurrentVersion!.Id);
+        scenario.AddWithAnalysis(DocumentCategory.VehicleRegistration, "R", ocrConfidence: 0.2);
+
+        var findings = Evaluate(scenario);
+        findings.Count(f => f.Kind == FindingKind.UnreadableDocument).ShouldBe(2);
+        findings.Where(f => f.Kind == FindingKind.MissingField).ShouldBeEmpty();
     }
 
     [Fact]

@@ -186,6 +186,108 @@ namespace Embarance.Migrations
                     b.ToTable("extracted_fields", "embarance");
                 });
 
+            modelBuilder.Entity("Embarance.Analysis.FieldDecision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ClaimDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claim_document_id");
+
+                    b.Property<Guid>("ClaimFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claim_file_id");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("concurrency_stamp");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creation_time");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creator_id");
+
+                    b.Property<DateTime>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by_user_id");
+
+                    b.Property<Guid>("DocumentVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_version_id");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("extra_properties");
+
+                    b.Property<Guid?>("ExtractedFieldId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("extracted_field_id");
+
+                    b.Property<string>("FieldKey")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("field_key");
+
+                    b.Property<int>("FieldType")
+                        .HasColumnType("integer")
+                        .HasColumnName("field_type");
+
+                    b.Property<bool>("IsSensitive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_sensitive");
+
+                    b.Property<int>("Kind")
+                        .HasColumnType("integer")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("NormalizedValue")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("normalized_value");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Value")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_field_decisions");
+
+                    b.HasIndex("ClaimDocumentId")
+                        .HasDatabaseName("ix_field_decisions_claim_document_id");
+
+                    b.HasIndex("ClaimFileId", "DecidedAt")
+                        .HasDatabaseName("ix_field_decisions_claim_file_id_decided_at");
+
+                    b.HasIndex("DocumentVersionId", "FieldKey", "DecidedAt")
+                        .HasDatabaseName("ix_field_decisions_document_version_id_field_key_decided_at");
+
+                    b.ToTable("field_decisions", "embarance");
+                });
+
             modelBuilder.Entity("Embarance.Claims.ClaimFile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -467,10 +569,26 @@ namespace Embarance.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("last_modifier_id");
 
+                    b.Property<DateTime?>("RejectedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("rejected_at");
+
+                    b.Property<Guid?>("RejectedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rejected_by_user_id");
+
                     b.Property<string>("RejectionReason")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)")
                         .HasColumnName("rejection_reason");
+
+                    b.Property<DateTime?>("ReviewCompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("review_completed_at");
+
+                    b.Property<Guid?>("ReviewCompletedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("review_completed_by_user_id");
 
                     b.Property<int>("Status")
                         .HasColumnType("integer")
@@ -620,6 +738,10 @@ namespace Embarance.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("requested_at");
 
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
                     b.Property<DateTime?>("StartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
@@ -734,6 +856,11 @@ namespace Embarance.Migrations
                     b.Property<DateTime?>("RetiredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("retired_at");
+
+                    b.Property<string>("ReviewHistory")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("review_history");
 
                     b.Property<string>("ReviewNote")
                         .HasMaxLength(1000)
@@ -983,6 +1110,176 @@ namespace Embarance.Migrations
                         .HasDatabaseName("ix_document_processing_jobs_tenant_id_claim_document_id");
 
                     b.ToTable("document_processing_jobs", "embarance");
+                });
+
+            modelBuilder.Entity("Embarance.Reviews.ClaimNote", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ClaimFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claim_file_id");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("concurrency_stamp");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creation_time");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creator_id");
+
+                    b.Property<Guid?>("DeleterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleter_id");
+
+                    b.Property<DateTime?>("DeletionTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deletion_time");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("extra_properties");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modification_time");
+
+                    b.Property<Guid?>("LastModifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("last_modifier_id");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("character varying(4000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_claim_notes");
+
+                    b.HasIndex("ClaimFileId", "CreationTime")
+                        .HasDatabaseName("ix_claim_notes_claim_file_id_creation_time");
+
+                    b.ToTable("claim_notes", "embarance");
+                });
+
+            modelBuilder.Entity("Embarance.Reviews.ClaimTask", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssignedUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_user_id");
+
+                    b.Property<Guid>("ClaimFileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claim_file_id");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("closed_at");
+
+                    b.Property<Guid?>("ClosedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("closed_by_user_id");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("concurrency_stamp");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creation_time");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creator_id");
+
+                    b.Property<Guid?>("DeleterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("deleter_id");
+
+                    b.Property<DateTime?>("DeletionTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("deletion_time");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateTime?>("DueAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_at");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("extra_properties");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_deleted");
+
+                    b.Property<DateTime?>("LastModificationTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modification_time");
+
+                    b.Property<Guid?>("LastModifierId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("last_modifier_id");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer")
+                        .HasColumnName("status");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_claim_tasks");
+
+                    b.HasIndex("ClaimFileId", "CreationTime")
+                        .HasDatabaseName("ix_claim_tasks_claim_file_id_creation_time");
+
+                    b.HasIndex("TenantId", "AssignedUserId", "Status", "DueAt")
+                        .HasDatabaseName("ix_claim_tasks_tenant_id_assigned_user_id_status_due_at");
+
+                    b.ToTable("claim_tasks", "embarance");
                 });
 
             modelBuilder.Entity("Volo.Abp.AuditLogging.AuditLog", b =>
@@ -3068,6 +3365,30 @@ namespace Embarance.Migrations
                     b.Navigation("BoundingBox");
                 });
 
+            modelBuilder.Entity("Embarance.Analysis.FieldDecision", b =>
+                {
+                    b.HasOne("Embarance.Documents.ClaimDocument", null)
+                        .WithMany()
+                        .HasForeignKey("ClaimDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_field_decisions_claim_documents_claim_document_id");
+
+                    b.HasOne("Embarance.Claims.ClaimFile", null)
+                        .WithMany()
+                        .HasForeignKey("ClaimFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_field_decisions_claim_files_claim_file_id");
+
+                    b.HasOne("Embarance.Documents.DocumentVersion", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_field_decisions_document_versions_document_version_id");
+                });
+
             modelBuilder.Entity("Embarance.Claims.ClaimStatusHistory", b =>
                 {
                     b.HasOne("Embarance.Claims.ClaimFile", null)
@@ -3177,6 +3498,26 @@ namespace Embarance.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_document_processing_jobs_document_versions_document_version~");
+                });
+
+            modelBuilder.Entity("Embarance.Reviews.ClaimNote", b =>
+                {
+                    b.HasOne("Embarance.Claims.ClaimFile", null)
+                        .WithMany()
+                        .HasForeignKey("ClaimFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_claim_notes_claim_files_claim_file_id");
+                });
+
+            modelBuilder.Entity("Embarance.Reviews.ClaimTask", b =>
+                {
+                    b.HasOne("Embarance.Claims.ClaimFile", null)
+                        .WithMany()
+                        .HasForeignKey("ClaimFileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_claim_tasks_claim_files_claim_file_id");
                 });
 
             modelBuilder.Entity("Volo.Abp.AuditLogging.AuditLogAction", b =>

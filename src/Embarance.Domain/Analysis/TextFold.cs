@@ -21,6 +21,25 @@ public static class TextFold
         return string.Join(' ', builder.ToString().Split(' ', System.StringSplitOptions.RemoveEmptyEntries));
     }
 
+    /// <summary>
+    /// <see cref="Fold"/> without Turkish letter marks (ş, ç, ğ, ö, ü, â, î, û), for names that OCR or a form wrote in
+    /// plain letters: "ŞAHİN" and "SAHIN" are the same person.
+    /// </summary>
+    public static string FoldName(string text)
+    {
+        var folded = Fold(text).ToCharArray();
+        for (var i = 0; i < folded.Length; i++)
+        {
+            folded[i] = folded[i] switch
+            {
+                'ş' => 's', 'ç' => 'c', 'ğ' => 'g', 'ö' => 'o', 'ü' => 'u', 'â' => 'a', 'î' => 'i', 'û' => 'u',
+                var c => c
+            };
+        }
+
+        return new string(folded);
+    }
+
     public static bool Contains(string text, string part)
     {
         var folded = Fold(part);

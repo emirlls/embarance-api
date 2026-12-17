@@ -69,4 +69,13 @@ public class RolePermissionPresetsTests
     {
         RolePermissionPresets.GetPermissions(role).ShouldContain(ClaimPermissions.Default);
     }
+
+    [Fact]
+    public void Adjusters_review_fields_write_notes_and_manage_tasks_and_operators_review_fields()
+    {
+        var adjuster = RolePermissionPresets.GetPermissions(EmbaranceRole.ClaimsAdjuster);
+        new[] { DocumentPermissions.ReviewFields, ClaimPermissions.AddNotes, ClaimPermissions.ManageTasks }
+            .ShouldAllBe(p => adjuster.Contains(p));
+        RolePermissionPresets.GetPermissions(EmbaranceRole.DocumentOperator).ShouldContain(DocumentPermissions.ReviewFields);
+    }
 }

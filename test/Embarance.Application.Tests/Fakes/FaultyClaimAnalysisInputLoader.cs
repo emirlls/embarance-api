@@ -21,8 +21,8 @@ public class FaultyClaimAnalysisInputLoader : ClaimAnalysisInputLoader
     private readonly ClaimAnalysisFaults _faults;
 
     public FaultyClaimAnalysisInputLoader(IClaimDocumentRepository documentRepository, IDocumentAnalysisRepository analysisRepository,
-        ClaimRequirementManager requirementManager, ClaimAnalysisFaults faults)
-        : base(documentRepository, analysisRepository, requirementManager)
+        IFieldDecisionRepository decisionRepository, ClaimRequirementManager requirementManager, ClaimAnalysisFaults faults)
+        : base(documentRepository, analysisRepository, decisionRepository, requirementManager)
     {
         _faults = faults;
     }

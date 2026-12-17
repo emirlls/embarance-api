@@ -41,7 +41,11 @@ public class EfCoreClaimFindingRepository : EfCoreRepository<IEmbaranceDbContext
             let severity = findings.Where(f => f.ClaimFileId == claim.Id).Max(f => (FindingSeverity?)f.Severity)
             let documents = inReview.Count(d => d.ClaimFileId == claim.Id)
             where open > 0 || documents > 0
-            select new { claim.Id, claim.SlaDueAt, claim.ClaimNumber, Open = open, Severity = severity, Documents = documents };
+            select new
+            {
+                claim.Id, claim.ClaimNumber, claim.Status, claim.Priority, claim.SlaDueAt, claim.AssignedUserId,
+                Open = open, Severity = severity, Documents = documents
+            };
 
         var token = GetCancellationToken(cancellationToken);
         var total = await query.CountAsync(token);
@@ -53,6 +57,9 @@ public class EfCoreClaimFindingRepository : EfCoreRepository<IEmbaranceDbContext
             .Skip(skipCount)
             .Take(maxResultCount)
             .ToListAsync(token);
-        return (total, rows.Select(r => new ReviewQueueItem(r.Id, r.Open, r.Severity, r.Documents)).ToList());
+        return (total, rows
+            .Select(r => new ReviewQueueItem(r.Id, r.ClaimNumber, r.Status, r.Priority, r.SlaDueAt, r.AssignedUserId, r.Open, r.Severity,
+                r.Documents))
+            .ToList());
     }
 }

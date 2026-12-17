@@ -114,31 +114,39 @@ public class ClaimAnalysisRunner : ITransientDependency
 
     private async Task<bool> RunAsync(Guid id, CancellationToken cancellationToken)
     {
-        if (!await StartAsync(id, cancellationToken))
+        if (await StartAsync(id, cancellationToken) is not { } run)
         {
             return false;
         }
 
-        List<ClaimFact> facts;
+        List<ClaimFact>? facts;
         try
         {
-            facts = await StoreFindingsAsync(id, cancellationToken);
+            facts = await StoreFindingsAsync(id, run, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             // The attempt is already counted (started in its own transaction): it is retried, then failed for good.
             Logger.LogError(exception, "Claim analysis {AnalysisId} failed.", id);
-            await FailAsync(id, cancellationToken);
+            await FailAsync(id, run, cancellationToken);
+            return true;
+        }
+
+        if (facts is null)
+        {
             return true;
         }
 
         var (statements, model, promptVersion, warning) = await SummarizeAsync(id, facts, cancellationToken);
-        await CompleteAsync(id, statements, model, promptVersion, warning, cancellationToken);
+        await CompleteAsync(id, run, statements, model, promptVersion, warning, cancellationToken);
         return true;
     }
 
-    /// <returns><c>false</c> when there is nothing to run (not due, or taken by another worker).</returns>
-    private async Task<bool> StartAsync(Guid id, CancellationToken cancellationToken)
+    /// <returns>
+    /// The run's id, which identifies it while its lease holds; <c>null</c> when there is nothing to run (not due,
+    /// or taken by another worker).
+    /// </returns>
+    private async Task<Guid?> StartAsync(Guid id, CancellationToken cancellationToken)
     {
         try
         {
@@ -147,21 +155,26 @@ public class ClaimAnalysisRunner : ITransientDependency
             var started = analysis.Start(_clock.Now);
             await _analysisRepository.UpdateAsync(analysis, cancellationToken: cancellationToken);
             await unitOfWork.CompleteAsync(cancellationToken);
-            return started;
+            return started ? analysis.RunId : null;
         }
         catch (AbpDbConcurrencyException)
         {
             // The claim changed (a new request) or another worker took it at the same moment: it runs again later.
-            return false;
+            return null;
         }
     }
 
     /// <summary>Evaluates the rules and stores the findings (one transaction, so they show at once).</summary>
-    /// <returns>The facts for the summary.</returns>
-    private async Task<List<ClaimFact>> StoreFindingsAsync(Guid id, CancellationToken cancellationToken)
+    /// <returns>The facts for the summary; <c>null</c> when another worker took the analysis over (this run's lease expired).</returns>
+    private async Task<List<ClaimFact>?> StoreFindingsAsync(Guid id, Guid run, CancellationToken cancellationToken)
     {
         using var unitOfWork = _unitOfWorkManager.Begin(requiresNew: true, isTransactional: true);
         var analysis = await _analysisRepository.GetAsync(id, cancellationToken: cancellationToken);
+        if (!analysis.IsCurrentRun(run))
+        {
+            return null;
+        }
+
         var facts = await StoreFindingsAsync(analysis, _clock.Now, cancellationToken);
         await unitOfWork.CompleteAsync(cancellationToken);
         return facts;
@@ -220,7 +233,7 @@ public class ClaimAnalysisRunner : ITransientDependency
         }
     }
 
-    private async Task CompleteAsync(Guid id, List<SummaryStatement> statements, string model, string promptVersion, string? warning,
+    private async Task CompleteAsync(Guid id, Guid run, List<SummaryStatement> statements, string model, string promptVersion, string? warning,
         CancellationToken cancellationToken)
     {
         for (var attempt = 1; ; attempt++)
@@ -229,8 +242,9 @@ public class ClaimAnalysisRunner : ITransientDependency
             {
                 using var unitOfWork = _unitOfWorkManager.Begin(requiresNew: true, isTransactional: true);
                 var analysis = await _analysisRepository.GetAsync(id, cancellationToken: cancellationToken);
-                if (analysis.Status != ClaimAnalysisStatus.Running)
+                if (!analysis.IsCurrentRun(run))
                 {
+                    // Another worker took it over (this run outlived its lease): its result is the one that counts.
                     return;
                 }
 
@@ -262,11 +276,11 @@ public class ClaimAnalysisRunner : ITransientDependency
         });
     }
 
-    private async Task FailAsync(Guid id, CancellationToken cancellationToken)
+    private async Task FailAsync(Guid id, Guid run, CancellationToken cancellationToken)
     {
         using var unitOfWork = _unitOfWorkManager.Begin(requiresNew: true, isTransactional: true);
         var analysis = await _analysisRepository.GetAsync(id, cancellationToken: cancellationToken);
-        if (analysis.Status == ClaimAnalysisStatus.Running)
+        if (analysis.IsCurrentRun(run))
         {
             analysis.Fail(ProcessingConstants.ErrorCodes.Unexpected, _clock.Now);
             await _analysisRepository.UpdateAsync(analysis, cancellationToken: cancellationToken);

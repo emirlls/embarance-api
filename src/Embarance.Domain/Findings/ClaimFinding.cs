@@ -35,6 +35,9 @@ public class ClaimFinding : CreationAuditedAggregateRoot<Guid>, IMultiTenant
     public Guid? ReviewedByUserId { get; private set; }
     public DateTime? ReviewedAt { get; private set; }
 
+    /// <summary>Every decision in order, so a later one (a reopening) does not erase why an earlier one was taken.</summary>
+    public List<FindingReviewEntry> ReviewHistory { get; private set; } = [];
+
     protected ClaimFinding()
     {
     }
@@ -73,7 +76,7 @@ public class ClaimFinding : CreationAuditedAggregateRoot<Guid>, IMultiTenant
         }
     }
 
-    /// <summary>A person's decision. Dismissing needs a reason; reopening (Open) clears nothing but the status.</summary>
+    /// <summary>A person's decision. Dismissing needs a reason; every decision is kept in <see cref="ReviewHistory"/>.</summary>
     public void Review(FindingReviewStatus status, string? note, Guid? userId, DateTime now)
     {
         if (!IsActive)
@@ -90,7 +93,11 @@ public class ClaimFinding : CreationAuditedAggregateRoot<Guid>, IMultiTenant
         ReviewNote = string.IsNullOrWhiteSpace(note) ? null : Check.Length(note.Trim(), nameof(note), FindingConstants.ReviewNoteMaxLength);
         ReviewedByUserId = userId;
         ReviewedAt = now;
+        ReviewHistory = [..ReviewHistory, new FindingReviewEntry(status, ReviewNote, userId, now)];
     }
 
     private static string Truncate(string value, int maxLength) => value.Length <= maxLength ? value : value[..maxLength];
 }
+
+/// <summary>One review decision on a finding.</summary>
+public sealed record FindingReviewEntry(FindingReviewStatus Status, string? Note, Guid? UserId, DateTime At);

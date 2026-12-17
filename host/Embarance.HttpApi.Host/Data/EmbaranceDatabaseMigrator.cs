@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using Embarance.EntityFrameworkCore;
+using Embarance.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,7 +12,10 @@ using Volo.Abp.Identity;
 
 namespace Embarance.Data;
 
-/// <summary>Applies migrations and seeds the host (platform admin, OpenIddict clients) at startup.</summary>
+/// <summary>
+/// Applies migrations and seeds the host (platform admin, OpenIddict clients) at startup, then gives existing tenants
+/// the role permissions added since they were created.
+/// </summary>
 public class EmbaranceDatabaseMigrator : ITransientDependency
 {
     private const string AdminEmailKey = "Seed:AdminEmail";
@@ -48,7 +52,8 @@ public class EmbaranceDatabaseMigrator : ITransientDependency
                 .WithProperty(IdentityDataSeedContributor.AdminEmailPropertyName,
                     _configuration[AdminEmailKey] ?? IdentityDataSeedContributor.AdminEmailDefaultValue)
                 .WithProperty(IdentityDataSeedContributor.AdminPasswordPropertyName, GetAdminPassword()));
-        _logger.LogInformation("Database is ready.");
+        var tenants = await scope.ServiceProvider.GetRequiredService<TenantRoleSynchronizer>().SyncAsync();
+        _logger.LogInformation("Roles of {TenantCount} tenants are up to date. Database is ready.", tenants);
     }
 
     /// <summary>The platform admin's first password comes from the environment; there is deliberately no default.</summary>

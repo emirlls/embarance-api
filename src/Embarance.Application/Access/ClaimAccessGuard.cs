@@ -69,7 +69,17 @@ public class ClaimAccessGuard : ITransientDependency
         return (document, claim);
     }
 
-    private async Task<bool> CanSeeAsync(ClaimFile claim)
+    /// <summary>Throws <paramref name="notFoundCode"/> unless the user may see the claim a record belongs to.</summary>
+    public async Task EnsureClaimVisibleAsync(Guid claimId, string notFoundCode, CancellationToken cancellationToken = default)
+    {
+        var claim = await _claimFileRepository.FindAsync(claimId, includeDetails: false, cancellationToken);
+        if (claim is null || !await CanSeeAsync(claim))
+        {
+            throw new BusinessException(notFoundCode);
+        }
+    }
+
+    public async Task<bool> CanSeeAsync(ClaimFile claim)
     {
         var visibleToUserId = await GetVisibleToUserIdAsync();
         return visibleToUserId is null || claim.AssignedUserId == visibleToUserId;

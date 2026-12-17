@@ -53,6 +53,35 @@ public class ClaimScenario
         return document;
     }
 
+    /// <summary>An analyzed document the model could not classify (nobody chose a category).</summary>
+    public ClaimDocument AddUnclassified()
+    {
+        var document = NewDocument(DocumentCategory.Unknown);
+        var pages = new List<DocumentPage>
+        {
+            new(Guid.NewGuid(), TenantId, document.Id, document.CurrentVersion!.Id,
+                new ExtractedPage(1, PageExtractionMethod.TextLayer, "Bir belge metni", null, []))
+        };
+        var result = new DocumentAnalysisResult(new AnalyzedClassification("Unknown", 0.3, ClassificationMethod.Model), [], [], "test", "v1");
+        var analysis = new DocumentAnalysis(Guid.NewGuid(), document, document.CurrentVersion.Id, result, pages, null, Guid.NewGuid);
+        document.MarkProcessed(document.CurrentVersion.Id, analysis.NeedsReview);
+        _documents.Add(new DocumentState(document, analysis));
+        return document;
+    }
+
+    public DocumentState StateOf(ClaimDocument document) => _documents.Single(d => d.Document == document);
+
+    /// <summary>A person's decision on a field of <paramref name="document"/>, applied to what the rules see.</summary>
+    public FieldDecision Decide(ClaimDocument document, FieldDecisionRequest request, DateTime? at = null)
+    {
+        var index = _documents.FindIndex(d => d.Document == document);
+        var state = _documents[index];
+        var decision = FieldDecision.Create(Guid.NewGuid(), state.Document, state.Analysis, state.Decisions, request,
+            Guid.NewGuid(), at ?? DateTime.UtcNow);
+        _documents[index] = state with { Decisions = [..state.Decisions, decision] };
+        return decision;
+    }
+
     public ClaimDocument AddWithAnalysis(DocumentCategory category, string pageText, double? ocrConfidence)
     {
         var document = NewDocument(category);

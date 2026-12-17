@@ -67,8 +67,9 @@ public class ClaimFileAppServiceTests : EmbaranceApplicationTestBase
 
             var timeline = await ClaimAppService.GetTimelineAsync(claim.Id);
             timeline.Items.Select(i => i.ToStatus).ShouldBe([ClaimStatus.Draft, ClaimStatus.Submitted]);
-            timeline.Items.Last().Note.ShouldBe("belgeler tamam");
-            timeline.Items.Last().ChangedByUserId.ShouldBe(TestUsers.Manager.Id);
+            timeline.Items.ShouldAllBe(i => i.Type == TimelineEntryType.StatusChanged);
+            timeline.Items.Last().Text.ShouldBe("belgeler tamam");
+            timeline.Items.Last().UserId.ShouldBe(TestUsers.Manager.Id);
         }
     }
 

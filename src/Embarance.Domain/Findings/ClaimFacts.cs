@@ -32,8 +32,8 @@ public static class ClaimFacts
             }
 
             var best = stated.MaxBy(x => x.Field.Confidence).Field;
-            facts.Add(new ClaimFact($"f{facts.Count + 1}", key, best.Value, best.NormalizedValue!,
-                stated.Select(x => new FindingEvidence(x.State.Document.Id, x.State.Document.CurrentVersion!.Id, x.Field.Id,
+            facts.Add(new ClaimFact($"f{facts.Count + 1}", key, best.Value!, best.NormalizedValue!,
+                stated.Select(x => new FindingEvidence(x.State.Document.Id, x.State.Document.CurrentVersion!.Id, x.Field.ExtractedFieldId,
                     x.Field.PageNumber, x.Field.SourceText, x.Field.Value, x.State.Document.Category)).ToList()));
         }
 

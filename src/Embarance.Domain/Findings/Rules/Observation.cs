@@ -8,9 +8,9 @@ namespace Embarance.Findings.Rules;
 /// <summary>A value as one source states it: a document field or the claim record. Compared by <see cref="Key"/>.</summary>
 internal sealed record Observation(string Key, FindingEvidence Evidence, double? Confidence)
 {
-    public static Observation FromField(DocumentState state, ExtractedField field, string? key = null)
+    public static Observation FromField(DocumentState state, ReviewedField field, string? key = null)
         => new(key ?? field.NormalizedValue!,
-            new FindingEvidence(state.Document.Id, state.Document.CurrentVersion!.Id, field.Id, field.PageNumber,
+            new FindingEvidence(state.Document.Id, state.Document.CurrentVersion!.Id, field.ExtractedFieldId, field.PageNumber,
                 field.SourceText, field.NormalizedValue, state.Document.Category),
             field.Confidence);
 

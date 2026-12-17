@@ -25,6 +25,8 @@ public class EmbarancePermissionDefinitionProvider : PermissionDefinitionProvide
         AddChild(claimsDefault, ClaimPermissions.ChangeStatus);
         AddChild(claimsDefault, ClaimPermissions.ReviewFindings);
         AddChild(claimsDefault, ClaimPermissions.ManageRequirements);
+        AddChild(claimsDefault, ClaimPermissions.AddNotes);
+        AddChild(claimsDefault, ClaimPermissions.ManageTasks);
 
         var documents = context.AddGroup(DocumentPermissions.GroupName, L(DocumentPermissions.GroupName));
         var documentsDefault = Add(documents, DocumentPermissions.Default);
@@ -35,6 +37,7 @@ public class EmbarancePermissionDefinitionProvider : PermissionDefinitionProvide
         AddChild(documentsDefault, DocumentPermissions.Archive);
         AddChild(documentsDefault, DocumentPermissions.Reprocess);
         AddChild(documentsDefault, DocumentPermissions.ViewSensitiveData);
+        AddChild(documentsDefault, DocumentPermissions.ReviewFields);
 
         var auditLogs = context.AddGroup(AuditLogPermissions.GroupName, L(AuditLogPermissions.GroupName));
         Add(auditLogs, AuditLogPermissions.Default);

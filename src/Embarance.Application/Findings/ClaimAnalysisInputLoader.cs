@@ -15,13 +15,15 @@ public class ClaimAnalysisInputLoader : ITransientDependency
 {
     private readonly IClaimDocumentRepository _documentRepository;
     private readonly IDocumentAnalysisRepository _analysisRepository;
+    private readonly IFieldDecisionRepository _decisionRepository;
     private readonly ClaimRequirementManager _requirementManager;
 
     public ClaimAnalysisInputLoader(IClaimDocumentRepository documentRepository, IDocumentAnalysisRepository analysisRepository,
-        ClaimRequirementManager requirementManager)
+        IFieldDecisionRepository decisionRepository, ClaimRequirementManager requirementManager)
     {
         _documentRepository = documentRepository;
         _analysisRepository = analysisRepository;
+        _decisionRepository = decisionRepository;
         _requirementManager = requirementManager;
     }
 
@@ -31,11 +33,14 @@ public class ClaimAnalysisInputLoader : ITransientDependency
         var versionIds = documents.Where(d => d.CurrentVersion is not null).Select(d => d.CurrentVersion!.Id).ToList();
         var analyses = (await _analysisRepository.GetLatestByVersionsAsync(versionIds, cancellationToken))
             .ToDictionary(a => a.DocumentVersionId);
+        var decisions = (await _decisionRepository.GetByVersionsAsync(versionIds, cancellationToken)).ToLookup(d => d.DocumentVersionId);
         var (requirements, _) = await _requirementManager.GetAsync(claim.TenantId!.Value, cancellationToken);
 
         var states = documents
             .OrderBy(d => d.CreationTime)
-            .Select(d => new DocumentState(d, d.CurrentVersion is null ? null : analyses.GetValueOrDefault(d.CurrentVersion.Id)))
+            .Select(d => d.CurrentVersion is null
+                ? new DocumentState(d, null)
+                : new DocumentState(d, analyses.GetValueOrDefault(d.CurrentVersion.Id), decisions[d.CurrentVersion.Id].ToList()))
             .ToList();
         return new ClaimAnalysisInput(claim, states, requirements);
     }

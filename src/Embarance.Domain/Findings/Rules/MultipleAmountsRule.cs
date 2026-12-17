@@ -27,6 +27,6 @@ public class MultipleAmountsRule : IClaimRule
             .Select(f => f!);
     }
 
-    private static string CurrencyOf(IEnumerable<(DocumentState State, ExtractedField Field)> fields, DocumentState state)
+    private static string CurrencyOf(IEnumerable<(DocumentState State, ReviewedField Field)> fields, DocumentState state)
         => fields.FirstOrDefault(x => x.State == state && x.Field.Key == FieldKeys.Currency).Field?.NormalizedValue ?? DefaultCurrency;
 }

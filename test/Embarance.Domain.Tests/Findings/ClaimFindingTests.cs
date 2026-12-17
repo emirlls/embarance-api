@@ -64,6 +64,22 @@ public class ClaimFindingTests
     }
 
     [Fact]
+    public void Every_review_decision_is_kept_so_reopening_does_not_lose_the_dismissal_reason()
+    {
+        var finding = new ClaimFindingReconciler().Reconcile(Guid.NewGuid(), Guid.NewGuid(), [], [Draft()], Guid.NewGuid, Now).Single();
+        var reviewer = Guid.NewGuid();
+
+        finding.Review(FindingReviewStatus.Dismissed, "Plaka değişikliği belgeli", reviewer, Now);
+        finding.Review(FindingReviewStatus.Open, null, reviewer, Now.AddMinutes(1));
+
+        (finding.ReviewStatus, finding.ReviewNote).ShouldBe((FindingReviewStatus.Open, null));
+        finding.ReviewHistory.Select(r => (r.Status, r.Note, r.UserId, r.At)).ShouldBe([
+            (FindingReviewStatus.Dismissed, "Plaka değişikliği belgeli", reviewer, Now),
+            (FindingReviewStatus.Open, null, reviewer, Now.AddMinutes(1))
+        ]);
+    }
+
+    [Fact]
     public void Requirements_only_name_fields_their_document_has()
     {
         var set = ClaimRequirementSet.CreateDefault(Guid.NewGuid(), Guid.NewGuid());

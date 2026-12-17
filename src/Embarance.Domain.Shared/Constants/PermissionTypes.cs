@@ -18,4 +18,7 @@ public static class PermissionTypes
     public const string ViewSensitiveData = "ViewSensitiveData";
     public const string ReviewFindings = "ReviewFindings";
     public const string ManageRequirements = "ManageRequirements";
+    public const string ReviewFields = "ReviewFields";
+    public const string AddNotes = "AddNotes";
+    public const string ManageTasks = "ManageTasks";
 }

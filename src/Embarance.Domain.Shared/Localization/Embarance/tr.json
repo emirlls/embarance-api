@@ -33,6 +33,24 @@
     "Permission:Embarance.Claims.ReviewFindings": "Bulguları inceleme",
     "Permission:Embarance.Claims.ManageRequirements": "Gerekli belge listesini yönetme",
     "Permission:Embarance.AuditLogs": "Denetim kayıtları",
-    "Permission:Embarance.AuditLogs.Default": "Denetim kayıtlarını görüntüleme"
+    "Permission:Embarance.AuditLogs.Default": "Denetim kayıtlarını görüntüleme",
+    "Embarance:Document:NotInReview": "Belge incelemede değil.",
+    "Embarance:Document:ReviewIncomplete": "İncelemeyi bitirmek için şu alanlara karar verin: {fields}.",
+    "Embarance:Finding:NotFound": "Bulgu bulunamadı.",
+    "Embarance:Finding:NotActive": "Bu bulgu artık geçerli değil.",
+    "Embarance:Finding:ReasonRequired": "Bulguyu kapatmak için gerekçe yazın.",
+    "Embarance:Finding:InvalidRequirement": "Gerekli belge listesi geçersiz.",
+    "Embarance:FieldReview:UnknownField": "Bu belge türünde böyle bir alan yok.",
+    "Embarance:FieldReview:InvalidValue": "Değer bu alan için geçerli değil.",
+    "Embarance:FieldReview:NothingToConfirm": "Onaylanacak geçerli bir değer yok; değeri düzeltin.",
+    "Embarance:FieldReview:ReasonRequired": "Değeri reddetmek için gerekçe yazın.",
+    "Embarance:Note:NotFound": "Not bulunamadı.",
+    "Embarance:Note:NotAuthor": "Yalnızca notu yazan kişi silebilir.",
+    "Embarance:Task:NotFound": "Görev bulunamadı.",
+    "Embarance:Task:AssigneeNotFound": "Görevin atanacağı kullanıcı bu kurumda bulunamadı.",
+    "Embarance:Task:NotOpen": "Tamamlanmış veya iptal edilmiş görev değiştirilemez.",
+    "Permission:Embarance.Claims.AddNotes": "Not ekleme",
+    "Permission:Embarance.Claims.ManageTasks": "Görevleri yönetme",
+    "Permission:Embarance.Documents.ReviewFields": "Çıkarılan alanları inceleme"
   }
 }

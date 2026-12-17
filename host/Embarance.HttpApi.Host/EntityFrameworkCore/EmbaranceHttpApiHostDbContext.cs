@@ -3,6 +3,7 @@ using Embarance.Documents;
 using Embarance.Findings;
 using Embarance.Analysis;
 using Embarance.Processing;
+using Embarance.Reviews;
 using Embarance.Extensions;
 using Microsoft.EntityFrameworkCore;
 using Volo.Abp.AuditLogging;
@@ -65,6 +66,9 @@ public class EmbaranceHttpApiHostDbContext :
     public DbSet<ClaimFinding> ClaimFindings { get; set; } = default!;
     public DbSet<ClaimAnalysis> ClaimAnalyses { get; set; } = default!;
     public DbSet<ClaimRequirementSet> ClaimRequirementSets { get; set; } = default!;
+    public DbSet<FieldDecision> FieldDecisions { get; set; } = default!;
+    public DbSet<ClaimNote> ClaimNotes { get; set; } = default!;
+    public DbSet<ClaimTask> ClaimTasks { get; set; } = default!;
     public DbSet<OutgoingEventRecord> OutgoingEvents { get; set; } = default!;
     public DbSet<IncomingEventRecord> IncomingEvents { get; set; } = default!;
 
@@ -113,6 +117,7 @@ public class EmbaranceHttpApiHostDbContext :
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        builder.IgnoreJsonValueTypes();
         base.OnModelCreating(builder);
 
         builder.ConfigurePermissionManagement();

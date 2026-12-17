@@ -29,9 +29,11 @@ public static class RolePermissionPresets
     [
         ClaimPermissions.Default, ClaimPermissions.ViewAll, ClaimPermissions.Create, ClaimPermissions.Update,
         ClaimPermissions.Assign, ClaimPermissions.ChangeStatus, ClaimPermissions.ReviewFindings, ClaimPermissions.ManageRequirements,
+        ClaimPermissions.AddNotes, ClaimPermissions.ManageTasks,
         DocumentPermissions.Default, DocumentPermissions.Upload, DocumentPermissions.Download,
         DocumentPermissions.Classify, DocumentPermissions.Reject, DocumentPermissions.Archive,
-        DocumentPermissions.Reprocess, DocumentPermissions.ViewSensitiveData, AuditLogPermissions.Default
+        DocumentPermissions.Reprocess, DocumentPermissions.ViewSensitiveData, DocumentPermissions.ReviewFields,
+        AuditLogPermissions.Default
     ];
 
     private static readonly string[] AuditorPermissions =
@@ -45,14 +47,16 @@ public static class RolePermissionPresets
     [
         ClaimPermissions.Default, ClaimPermissions.ViewAll,
         DocumentPermissions.Default, DocumentPermissions.Download, DocumentPermissions.Upload,
-        DocumentPermissions.Classify, DocumentPermissions.Reprocess
+        DocumentPermissions.Classify, DocumentPermissions.Reprocess, DocumentPermissions.ReviewFields,
+        ClaimPermissions.AddNotes
     ];
 
     private static readonly string[] ClaimsAdjusterPermissions =
     [
         ClaimPermissions.Default, ClaimPermissions.Update, ClaimPermissions.ChangeStatus, ClaimPermissions.ReviewFindings,
+        ClaimPermissions.AddNotes, ClaimPermissions.ManageTasks,
         DocumentPermissions.Default, DocumentPermissions.Download, DocumentPermissions.Upload,
-        DocumentPermissions.Classify, DocumentPermissions.Reject, DocumentPermissions.Reprocess
+        DocumentPermissions.Classify, DocumentPermissions.Reject, DocumentPermissions.Reprocess, DocumentPermissions.ReviewFields
     ];
 
     private static readonly string[] ClaimsManagerPermissions =

@@ -40,6 +40,25 @@ public class ClaimAnalysisTests
     }
 
     [Fact]
+    public void A_run_whose_lease_was_taken_over_no_longer_owns_the_analysis()
+    {
+        var analysis = New();
+        analysis.Start(Now + Delay).ShouldBeTrue();
+        var first = analysis.RunId!.Value;
+        analysis.IsCurrentRun(first).ShouldBeTrue();
+
+        var takeover = Now + Delay + FindingConstants.AnalysisLease;
+        analysis.Start(takeover).ShouldBeTrue();
+        var second = analysis.RunId!.Value;
+
+        second.ShouldNotBe(first);
+        analysis.IsCurrentRun(first).ShouldBeFalse();
+        analysis.IsCurrentRun(second).ShouldBeTrue();
+        analysis.Complete([], "m", "v1", null, takeover);
+        analysis.IsCurrentRun(second).ShouldBeFalse();
+    }
+
+    [Fact]
     public void A_completed_analysis_keeps_its_summary_with_the_model_that_wrote_it()
     {
         var analysis = New();

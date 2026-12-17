@@ -17,7 +17,7 @@ public class OwnerMismatchRule : IClaimRule
     {
         var observations = input.ValidFields
             .Where(x => x.Field.Key == FieldKeys.FullName && Sources.Contains(x.State.Document.Category))
-            .Select(x => Observation.FromField(x.State, x.Field, TextFold.Fold(x.Field.NormalizedValue!)))
+            .Select(x => Observation.FromField(x.State, x.Field, TextFold.FoldName(x.Field.NormalizedValue!)))
             .ToList();
         if (observations.All(o => o.Evidence.Category != DocumentCategory.VehicleRegistration))
         {
@@ -26,7 +26,7 @@ public class OwnerMismatchRule : IClaimRule
 
         if (!string.IsNullOrWhiteSpace(input.Claim.InsuredName))
         {
-            observations.Add(Observation.FromClaimRecord(TextFold.Fold(input.Claim.InsuredName), input.Claim.InsuredName.Trim()));
+            observations.Add(Observation.FromClaimRecord(TextFold.FoldName(input.Claim.InsuredName), input.Claim.InsuredName.Trim()));
         }
 
         return Observations.Difference(observations, ClaimRuleCodes.OwnerMismatch, FieldKeys.FullName, FindingSeverity.Low)

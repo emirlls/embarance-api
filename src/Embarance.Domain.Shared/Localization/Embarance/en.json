@@ -33,6 +33,24 @@
     "Permission:Embarance.Claims.ReviewFindings": "Review findings",
     "Permission:Embarance.Claims.ManageRequirements": "Manage required documents",
     "Permission:Embarance.AuditLogs": "Audit logs",
-    "Permission:Embarance.AuditLogs.Default": "View audit logs"
+    "Permission:Embarance.AuditLogs.Default": "View audit logs",
+    "Embarance:Document:NotInReview": "The document is not in review.",
+    "Embarance:Document:ReviewIncomplete": "Decide on these fields to complete the review: {fields}.",
+    "Embarance:Finding:NotFound": "Finding not found.",
+    "Embarance:Finding:NotActive": "This finding no longer applies.",
+    "Embarance:Finding:ReasonRequired": "Write a reason to dismiss the finding.",
+    "Embarance:Finding:InvalidRequirement": "The list of required documents is not valid.",
+    "Embarance:FieldReview:UnknownField": "This document type has no such field.",
+    "Embarance:FieldReview:InvalidValue": "The value is not valid for this field.",
+    "Embarance:FieldReview:NothingToConfirm": "There is no valid value to confirm; correct the value instead.",
+    "Embarance:FieldReview:ReasonRequired": "Write a reason to reject the value.",
+    "Embarance:Note:NotFound": "Note not found.",
+    "Embarance:Note:NotAuthor": "Only the author can delete a note.",
+    "Embarance:Task:NotFound": "Task not found.",
+    "Embarance:Task:AssigneeNotFound": "The user to assign the task to was not found in this organization.",
+    "Embarance:Task:NotOpen": "A completed or cancelled task cannot be changed.",
+    "Permission:Embarance.Claims.AddNotes": "Add notes",
+    "Permission:Embarance.Claims.ManageTasks": "Manage tasks",
+    "Permission:Embarance.Documents.ReviewFields": "Review extracted fields"
   }
 }
