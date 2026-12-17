@@ -35,7 +35,7 @@ public sealed record ExtractedTextBlock(string Text, double X, double Y, double 
 public class DocumentProcessingException : Exception
 {
     public DocumentProcessingException(string errorCode, bool isTransient, Exception? innerException = null)
-        : base($"Text extraction failed: {errorCode}", innerException)
+        : base($"Document processing failed: {errorCode}", innerException)
     {
         ErrorCode = errorCode;
         IsTransient = isTransient;

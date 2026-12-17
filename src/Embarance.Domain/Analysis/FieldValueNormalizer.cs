@@ -83,6 +83,13 @@ public static partial class FieldValueNormalizer
         var compact = value.Replace(" ", string.Empty);
         if (compact.Contains(','))
         {
+            // Turkish: dots group thousands, one comma before at most two decimals. "1,250.00" or "1,250" is not.
+            var decimals = compact.Length - compact.LastIndexOf(',') - 1;
+            if (compact.Count(c => c == ',') > 1 || compact.LastIndexOf('.') > compact.IndexOf(',') || decimals is < 1 or > 2)
+            {
+                return null;
+            }
+
             compact = compact.Replace(".", string.Empty).Replace(',', '.');
         }
         else if (compact.Count(c => c == '.') > 1 || (compact.Contains('.') && compact.Length - compact.IndexOf('.') - 1 == 3))

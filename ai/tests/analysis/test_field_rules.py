@@ -51,6 +51,12 @@ def test_labelled_values_are_read_from_the_same_line():
     assert found["Currency"].value == "TL"
 
 
+def test_an_english_format_amount_is_not_cut_short():
+    found = find_by_rules(fields(("InvoiceAmount", "Money"),), pages("Genel Toplam: 1,250.00 TL"))
+
+    assert found.get("InvoiceAmount") is None or found["InvoiceAmount"].value != "1"
+
+
 def test_an_unlabelled_date_is_not_guessed():
     found = find_by_rules(fields(("IncidentDate", "Date"),), pages("Belge 01.02.2026 tarihinde düzenlendi."))
 

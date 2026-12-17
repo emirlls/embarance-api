@@ -89,7 +89,8 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
         var (document, _) = await _accessGuard.GetDocumentAsync(id, cancellationToken);
         var version = FindVersion(document, versionNumber);
         var pages = await _pageRepository.GetListByVersionAsync(version.Id, cancellationToken);
-        return new ListResultDto<DocumentPageDto>(pages.Select(p => p.ToDto()).ToList());
+        var canViewSensitiveData = await CanViewSensitiveDataAsync();
+        return new ListResultDto<DocumentPageDto>(pages.Select(p => p.ToDto(canViewSensitiveData)).ToList());
     }
 
     [Authorize(DocumentPermissions.Reprocess)]

@@ -42,6 +42,8 @@ LOOSE_QUOTE_CONFIDENCE = 0.6
 MODEL_TEXT_BUDGET = 9_000
 
 UNGROUNDED = "UngroundedValueDropped"
+# The model did not give a valid answer twice; the rule results are returned alone, for review.
+MODEL_ANSWER_INVALID = "ModelAnswerInvalid"
 TRUNCATED = "TextTruncatedForModel"
 
 T = TypeVar("T", bound=BaseModel)
@@ -98,8 +100,8 @@ class DocumentAnalyzer:
         rule, _ = rule_category(pages)
         types = "\n".join(f"- {name}: {description}" for name, description in CATEGORIES.items())
         prompt = _CLASSIFY.format(types=types, pages=self._pages_text(pages, warnings))
-        answer = await self._ask(prompt, ModelClassification)
-        model = answer.category if answer.category in CATEGORIES else None
+        answer = await self._ask_or_none(prompt, ModelClassification, warnings)
+        model = answer.category if answer and answer.category in CATEGORIES else None
         category, confidence, method = combine(rule, model)
         return Classification(category=category, confidence=confidence, method=method)
 
@@ -118,7 +120,10 @@ class DocumentAnalyzer:
             return results
 
         listing = "\n".join(f"- {d.key} ({d.type}): {d.description}" for d in remaining)
-        answer = await self._ask(_FIELDS.format(fields=listing, pages=self._pages_text(pages, warnings)), ModelFieldList)
+        answer = await self._ask_or_none(
+            _FIELDS.format(fields=listing, pages=self._pages_text(pages, warnings)), ModelFieldList, warnings)
+        if answer is None:
+            return results
         wanted = {d.key for d in remaining}
         for item in answer.fields:
             page = by_page.get(item.page)
@@ -136,6 +141,14 @@ class DocumentAnalyzer:
                 bounding_box=_box(page, source)))
             found.add(item.key)
         return results
+
+    async def _ask_or_none(self, prompt: str, answer_type: type[T], warnings: list[str]) -> T | None:
+        """An answer the model cannot get right is deterministic at temperature 0: retrying the job would not help."""
+        try:
+            return await self._ask(prompt, answer_type)
+        except ModelBadResponse:
+            warnings.append(MODEL_ANSWER_INVALID)
+            return None
 
     async def _ask(self, prompt: str, answer_type: type[T]) -> T:
         messages = [{"role": "system", "content": _SYSTEM}, {"role": "user", "content": prompt}]

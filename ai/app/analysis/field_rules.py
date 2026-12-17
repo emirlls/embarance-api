@@ -20,7 +20,8 @@ PATTERNS: dict[str, re.Pattern[str]] = {
     "NationalId": re.compile(r"(?<!\d)[1-9]\d{10}(?!\d)"),
     "Date": re.compile(r"(?<!\d)(\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}-\d{2}-\d{2})(?!\d)"),
     "Time": re.compile(r"(?<!\d)([01]?\d|2[0-3])[:.][0-5]\d(?!\d)"),
-    "Money": re.compile(r"(?<![\d.,])\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})?(?![\d])|(?<![\d.,])\d+(?:[.,]\d{1,2})?(?![\d])"),
+    # Turkish (12.450,75) or plain (1250.5) amounts, matched whole: "1,250.00" is not read as "1".
+    "Money": re.compile(r"(?<![\d.,])(?:\d{1,3}(?:[.\s]\d{3})+(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)(?![.,]?\d)"),
     "Currency": re.compile(r"(?<![\w])(TL|TRY|₺|EUR|€|USD|\$)(?![\w])"),
     "Year": re.compile(r"(?<!\d)(19[5-9]\d|20[0-4]\d)(?!\d)"),
     "Identifier": re.compile(r"[A-Z0-9][A-Z0-9\-/.]{2,39}", re.IGNORECASE),

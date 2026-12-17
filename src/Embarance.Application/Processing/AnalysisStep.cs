@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Embarance.Analysis;
@@ -29,7 +30,7 @@ public class AnalysisStep : IDocumentProcessingStep, ITransientDependency
 
     public async Task<ProcessingCompletion> RunAsync(ProcessingWorkItem item, CancellationToken cancellationToken)
     {
-        System.Collections.Generic.List<DocumentPage> pages;
+        List<DocumentPage> pages;
         using (var unitOfWork = _unitOfWorkManager.Begin(requiresNew: true, isTransactional: false))
         {
             pages = await _pageRepository.GetListByVersionAsync(item.DocumentVersionId, cancellationToken);
@@ -39,6 +40,6 @@ public class AnalysisStep : IDocumentProcessingStep, ITransientDependency
         var result = await _analyzer.AnalyzeAsync(
             new DocumentAnalysisInput(pages, DocumentFieldSchemas.ByCategory, item.ConfirmedCategory), cancellationToken);
         return async (job, document, token) =>
-            await _processingManager.CompleteAnalysisAsync(job, document, pages, result, token);
+            await _processingManager.CompleteAnalysisAsync(job, document, pages, result, item.ConfirmedCategory, token);
     }
 }

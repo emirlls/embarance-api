@@ -24,7 +24,14 @@ public static class TextFold
     public static bool Contains(string text, string part)
     {
         var folded = Fold(part);
-        return folded.Length > 0 && $" {Fold(text)} ".Contains($" {folded} ");
+        if (folded.Length == 0)
+        {
+            // Symbols (₺, €, $) have no letters to fold: they must stand in the text as written.
+            var symbol = part.Trim();
+            return symbol.Length > 0 && text.Contains(symbol, System.StringComparison.Ordinal);
+        }
+
+        return $" {Fold(text)} ".Contains($" {folded} ");
     }
 
     public static bool HasText(string text) => text.Any(char.IsLetterOrDigit);

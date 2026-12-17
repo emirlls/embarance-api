@@ -63,7 +63,7 @@ public class DocumentProcessingJob : CreationAuditedAggregateRoot<Guid>, IMultiT
             return false;
         }
 
-        if (AttemptCount >= ProcessingConstants.MaxAttempts)
+        if (AttemptCount >= ProcessingConstants.MaxAttemptsFor(Stage))
         {
             Finish(ProcessingJobStatus.Failed, ProcessingConstants.ErrorCodes.Interrupted, now);
             return false;
@@ -88,7 +88,7 @@ public class DocumentProcessingJob : CreationAuditedAggregateRoot<Guid>, IMultiT
     public bool Fail(string errorCode, bool isTransient, DateTime now)
     {
         EnsureRunning();
-        if (isTransient && AttemptCount < ProcessingConstants.MaxAttempts)
+        if (isTransient && AttemptCount < ProcessingConstants.MaxAttemptsFor(Stage))
         {
             Status = ProcessingJobStatus.Pending;
             LastErrorCode = Truncate(errorCode, ProcessingConstants.ErrorCodeMaxLength);

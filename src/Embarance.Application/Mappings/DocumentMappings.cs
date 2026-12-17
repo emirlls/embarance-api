@@ -34,15 +34,15 @@ public static class DocumentMappings
         LastErrorCode = job.LastErrorCode
     };
 
-    public static DocumentPageDto ToDto(this DocumentPage page) => new()
+    public static DocumentPageDto ToDto(this DocumentPage page, bool canViewSensitiveData) => new()
     {
         PageNumber = page.PageNumber,
         Method = page.Method,
-        Text = page.Text,
+        Text = canViewSensitiveData ? page.Text : SensitiveText.MaskNationalIds(page.Text),
         OcrConfidence = page.OcrConfidence,
         Blocks = page.Blocks.Select(b => new DocumentTextBlockDto
         {
-            Text = b.Text, X = b.X, Y = b.Y, Width = b.Width, Height = b.Height, Confidence = b.Confidence
+            Text = canViewSensitiveData ? b.Text : SensitiveText.MaskNationalIds(b.Text), X = b.X, Y = b.Y, Width = b.Width, Height = b.Height, Confidence = b.Confidence
         }).ToList()
     };
 

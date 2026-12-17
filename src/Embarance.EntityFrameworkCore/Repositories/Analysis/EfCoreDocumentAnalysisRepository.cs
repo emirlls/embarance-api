@@ -29,13 +29,20 @@ public class EfCoreDocumentAnalysisRepository
             return [];
         }
 
-        var queryable = await GetQueryableAsync();
-        // The newest run of each version: no newer run of the same version exists.
-        return await queryable
+        // A version has a handful of runs (one per reprocess), so the newest is picked in memory; equal times
+        // (two runs in the same instant) are settled by id instead of returning both.
+        var runs = await (await GetQueryableAsync())
+            .Where(x => documentVersionIds.Contains(x.DocumentVersionId))
+            .Select(x => new { x.Id, x.DocumentVersionId, x.CreationTime })
+            .ToListAsync(GetCancellationToken(cancellationToken));
+        var latestIds = runs
+            .GroupBy(x => x.DocumentVersionId)
+            .Select(g => g.OrderByDescending(x => x.CreationTime).ThenByDescending(x => x.Id).First().Id)
+            .ToList();
+
+        return await (await GetQueryableAsync())
             .Include(x => x.Fields)
-            .Where(x => documentVersionIds.Contains(x.DocumentVersionId)
-                        && !queryable.Any(newer => newer.DocumentVersionId == x.DocumentVersionId
-                                                   && newer.CreationTime > x.CreationTime))
+            .Where(x => latestIds.Contains(x.Id))
             .AsSplitQuery()
             .ToListAsync(GetCancellationToken(cancellationToken));
     }

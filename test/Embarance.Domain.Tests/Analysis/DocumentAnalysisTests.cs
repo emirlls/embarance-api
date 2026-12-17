@@ -33,8 +33,10 @@ public class DocumentAnalysisTests
     private static DocumentAnalysisResult Result(string category, double confidence, params AnalyzedField[] fields)
         => new(new AnalyzedClassification(category, confidence, ClassificationMethod.RuleAndModel), fields.ToList(), [], "qwen3:1.7b", "v1");
 
-    private static DocumentAnalysis Analyze(ClaimDocument document, Guid versionId, DocumentAnalysisResult result, List<DocumentPage>? pages = null)
-        => new(Guid.NewGuid(), document, versionId, result, pages ?? Pages(document.Id, versionId), Guid.NewGuid);
+    private static DocumentAnalysis Analyze(ClaimDocument document, Guid versionId, DocumentAnalysisResult result,
+        List<DocumentPage>? pages = null, DocumentCategory? confirmed = null)
+        => new(Guid.NewGuid(), document, versionId, result, pages ?? Pages(document.Id, versionId),
+            confirmed ?? (document.IsCategoryConfirmed ? document.Category : null), Guid.NewGuid);
 
     [Fact]
     public void A_confident_result_with_grounded_valid_fields_needs_no_review()
@@ -58,6 +60,8 @@ public class DocumentAnalysisTests
     [InlineData("AccidentReport", 0.5)]
     [InlineData("Unknown", 0.0)]
     [InlineData("NotACategory", 0.9)]
+    [InlineData("8", 0.9)]
+    [InlineData("Invoice,Other", 0.9)]
     public void An_uncertain_category_needs_review(string category, double confidence)
     {
         var (document, versionId) = NewDocument();
@@ -123,6 +127,55 @@ public class DocumentAnalysisTests
             .NeedsReview.ShouldBeTrue();
         Analyze(document, versionId, Result("AccidentReport", 0.9), Pages(document.Id, versionId, text: " "))
             .NeedsReview.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_currency_symbol_is_found_on_its_page()
+    {
+        var (document, versionId) = NewDocument();
+
+        var analysis = Analyze(document, versionId, Result("Invoice", 0.9,
+                Field(FieldKeys.Currency, "₺", "Genel Toplam: 1.250 ₺")),
+            Pages(document.Id, versionId, "FATURA\nGenel Toplam: 1.250 ₺"));
+
+        var currency = analysis.Fields.Single();
+        (currency.NormalizedValue, currency.ReviewReason).ShouldBe(("TRY", FieldReviewReason.None));
+    }
+
+    [Fact]
+    public void A_quote_that_does_not_hold_the_value_is_no_source()
+    {
+        var (document, versionId) = NewDocument();
+
+        var analysis = Analyze(document, versionId, Result("AccidentReport", 0.9,
+                Field(FieldKeys.IncidentLocation, "Ankara", "Kaza Tarihi: 14.11.2026")),
+            Pages(document.Id, versionId, AccidentText + "\nAnkara"));
+
+        analysis.Fields.Single().ReviewReason.ShouldBe(FieldReviewReason.SourceNotFound);
+    }
+
+    [Theory]
+    [InlineData("TextTruncatedForModel")]
+    [InlineData("ModelAnswerInvalid")]
+    public void A_partial_analysis_needs_review(string warning)
+    {
+        var (document, versionId) = NewDocument();
+
+        var analysis = Analyze(document, versionId, Result("AccidentReport", 0.9) with { Warnings = [warning] });
+
+        analysis.NeedsReview.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void The_category_confirmed_when_the_job_started_is_the_one_analyzed()
+    {
+        var (document, versionId) = NewDocument();
+        document.ChangeCategory(DocumentCategory.Invoice); // confirmed while the job was running
+
+        var analysis = new DocumentAnalysis(Guid.NewGuid(), document, versionId, Result("AccidentReport", 0.9),
+            Pages(document.Id, versionId), confirmedCategory: null, Guid.NewGuid);
+
+        (analysis.Category, analysis.ClassificationMethod).ShouldBe((DocumentCategory.AccidentReport, ClassificationMethod.RuleAndModel));
     }
 
     [Fact]

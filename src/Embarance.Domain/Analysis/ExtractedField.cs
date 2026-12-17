@@ -44,7 +44,9 @@ public class ExtractedField : Entity<Guid>, IMultiTenant
         Type = definition.Type;
         IsSensitive = definition.IsSensitive;
         Value = Truncate(field.Value.Trim(), ProcessingConstants.FieldValueMaxLength);
-        NormalizedValue = FieldValueNormalizer.Normalize(definition.Type, field.Value);
+        NormalizedValue = FieldValueNormalizer.Normalize(definition.Type, Value) is { } normalized
+            ? Truncate(normalized, ProcessingConstants.FieldValueMaxLength)
+            : null;
         Confidence = Math.Clamp(field.Confidence, 0, 1);
         PageNumber = field.PageNumber;
         SourceText = Truncate(field.SourceText.Trim(), ProcessingConstants.SourceTextMaxLength);

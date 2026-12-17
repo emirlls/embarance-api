@@ -7,8 +7,6 @@ namespace Embarance.Mappings;
 
 public static class AnalysisMappings
 {
-    private const int VisibleTailLength = 4;
-
     public static DocumentAnalysisDto ToDto(this DocumentAnalysis analysis, int versionNumber, bool canViewSensitiveData) => new()
     {
         Id = analysis.Id,
@@ -47,8 +45,8 @@ public static class AnalysisMappings
         dto.NormalizedValue = masked && field.NormalizedValue is not null ? Mask(field.NormalizedValue) : field.NormalizedValue;
         dto.Confidence = field.Confidence;
         dto.PageNumber = field.PageNumber;
-        // The quote holds the whole value, so it is withheld rather than masked.
-        dto.SourceText = masked ? null : field.SourceText;
+        // The quote of a sensitive field is the value itself, so it is withheld; other quotes may still hold one.
+        dto.SourceText = masked ? null : canViewSensitiveData ? field.SourceText : SensitiveText.MaskNationalIds(field.SourceText);
         dto.BoundingBox = field.BoundingBox is { } box
             ? new FieldBoxDto { X = box.X, Y = box.Y, Width = box.Width, Height = box.Height }
             : null;
@@ -61,10 +59,5 @@ public static class AnalysisMappings
     }
 
     private static string Mask(string value)
-    {
-        var compact = new string(value.Where(c => !char.IsWhiteSpace(c)).ToArray());
-        return compact.Length <= VisibleTailLength
-            ? new string('*', compact.Length)
-            : new string('*', compact.Length - VisibleTailLength) + compact[^VisibleTailLength..];
-    }
+        => SensitiveText.Mask(new string(value.Where(c => !char.IsWhiteSpace(c)).ToArray()));
 }

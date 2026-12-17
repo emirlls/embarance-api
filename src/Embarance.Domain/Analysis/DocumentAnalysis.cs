@@ -35,8 +35,10 @@ public class DocumentAnalysis : CreationAuditedAggregateRoot<Guid>, IMultiTenant
     {
     }
 
+    /// <param name="confirmedCategory">The category a person had confirmed when the job started, which the
+    /// processing service was told to use; a later confirmation is applied by the next run, not mixed into this one.</param>
     internal DocumentAnalysis(Guid id, ClaimDocument document, Guid documentVersionId, DocumentAnalysisResult result,
-        IReadOnlyList<DocumentPage> pages, Func<Guid> newId) : base(id)
+        IReadOnlyList<DocumentPage> pages, DocumentCategory? confirmedCategory, Func<Guid> newId) : base(id)
     {
         TenantId = document.TenantId;
         ClaimDocumentId = document.Id;
@@ -44,14 +46,16 @@ public class DocumentAnalysis : CreationAuditedAggregateRoot<Guid>, IMultiTenant
         ModelName = Truncate(result.ModelName, ProcessingConstants.ModelNameMaxLength);
         PromptVersion = Truncate(result.PromptVersion, ProcessingConstants.PromptVersionMaxLength);
 
-        if (document.IsCategoryConfirmed)
+        if (confirmedCategory is { } confirmed)
         {
-            (Category, CategoryConfidence, ClassificationMethod) = (document.Category, 1, ClassificationMethod.Confirmed);
+            (Category, CategoryConfidence, ClassificationMethod) = (confirmed, 1, ClassificationMethod.Confirmed);
         }
         else
         {
-            Category = Enum.TryParse<DocumentCategory>(result.Classification.Category, out var category)
-                       && Enum.IsDefined(category) ? category : DocumentCategory.Unknown;
+            // By name only: "8" or "Invoice,Other" would also parse.
+            Category = Enum.GetNames<DocumentCategory>().Contains(result.Classification.Category)
+                ? Enum.Parse<DocumentCategory>(result.Classification.Category)
+                : DocumentCategory.Unknown;
             CategoryConfidence = Math.Clamp(result.Classification.Confidence, 0, 1);
             ClassificationMethod = result.Classification.Method;
             CategoryNeedsReview = Category == DocumentCategory.Unknown
@@ -67,13 +71,16 @@ public class DocumentAnalysis : CreationAuditedAggregateRoot<Guid>, IMultiTenant
                 continue;
             }
 
-            var sourceFound = TextFold.Contains(pageText, field.SourceText) && TextFold.Contains(pageText, field.Value);
+            // The quote must be on the page and hold the value: a real quote of other words proves nothing.
+            var sourceFound = TextFold.Contains(pageText, field.SourceText) && TextFold.Contains(field.SourceText, field.Value);
             _fields.Add(new ExtractedField(newId(), TenantId, Id, definition, field, sourceFound));
         }
 
         var poorText = pages.All(p => !TextFold.HasText(p.Text))
                        || pages.Any(p => p.OcrConfidence < ProcessingConstants.LowOcrConfidence);
-        NeedsReview = CategoryNeedsReview || poorText || _fields.Any(f => f.NeedsReview);
+        var partial = result.Warnings.Contains(ProcessingConstants.Warnings.TextTruncatedForModel)
+                      || result.Warnings.Contains(ProcessingConstants.Warnings.ModelAnswerInvalid);
+        NeedsReview = CategoryNeedsReview || poorText || partial || _fields.Any(f => f.NeedsReview);
     }
 
     private static string Truncate(string value, int maxLength) => value.Length <= maxLength ? value : value[..maxLength];

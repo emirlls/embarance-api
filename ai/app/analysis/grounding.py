@@ -23,7 +23,10 @@ def fold(text: str) -> str:
 
 def contains(text: str, part: str) -> bool:
     folded = fold(part)
-    return bool(folded) and f" {folded} " in f" {fold(text)} "
+    if not folded:
+        # Symbols (₺, €, $) have no letters to fold: they must stand in the text as written.
+        return bool(part.strip()) and part.strip() in text
+    return f" {folded} " in f" {fold(text)} "
 
 
 def find_quote(quote: str | None, page_text: str) -> tuple[str, bool] | None:

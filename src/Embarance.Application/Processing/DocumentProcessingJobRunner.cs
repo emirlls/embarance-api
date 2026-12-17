@@ -118,7 +118,19 @@ public class DocumentProcessingJobRunner : ITransientDependency
             Logger.LogError(exception, "{Stage} of job {JobId} failed unexpectedly.", stage, jobId);
         }
 
-        await FinishAsync(jobId, completion, errorCode, isTransient, cancellationToken);
+        try
+        {
+            await FinishAsync(jobId, completion, errorCode, isTransient, cancellationToken);
+        }
+        catch (Exception exception) when (completion is not null
+                                          && exception is not OperationCanceledException and not AbpDbConcurrencyException)
+        {
+            // The result could not be stored (its transaction is rolled back): fail the job instead of leaving it
+            // running until its lease ends, and go on with the batch.
+            Logger.LogError(exception, "Storing the {Stage} result of job {JobId} failed.", stage, jobId);
+            await FinishAsync(jobId, completion: null, ProcessingConstants.ErrorCodes.Unexpected, isTransient: false, cancellationToken);
+        }
+
         return true;
     }
 

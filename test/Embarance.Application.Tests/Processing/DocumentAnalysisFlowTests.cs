@@ -152,6 +152,59 @@ public class DocumentAnalysisFlowTests : EmbaranceApplicationTestBase
     }
 
     [Fact]
+    public async Task National_ids_in_page_texts_and_source_quotes_are_masked_without_the_permission()
+    {
+        const string text = "KİMLİK KARTI\nAdı Soyadı ALİ VELİ T.C. Kimlik No 10000000146";
+        var (document, _) = await ProcessAsync(FakeDocumentAnalyzer.Result("IdentityDocument", 0.9,
+            FakeDocumentAnalyzer.Field(FieldKeys.FullName, "ALİ VELİ", "Adı Soyadı ALİ VELİ T.C. Kimlik No 10000000146")), text: text);
+
+        var page = (await AsAsync(TestUsers.Operator, () => DocumentAppService.GetPagesAsync(document.Id, null))).Items.Single();
+        page.Text.ShouldNotContain("10000000146");
+        page.Text.ShouldContain("*******0146");
+        var name = (await AsAsync(TestUsers.Operator, () => DocumentAppService.GetAnalysisAsync(document.Id, null))).Fields.Single();
+        (name.Value, name.SourceText).ShouldBe(("ALİ VELİ", "Adı Soyadı ALİ VELİ T.C. Kimlik No *******0146"));
+
+        (await AsAsync(TestUsers.Manager, () => DocumentAppService.GetPagesAsync(document.Id, null))).Items.Single().Text.ShouldBe(text);
+    }
+
+    [Fact]
+    public async Task Two_runs_stored_at_the_same_moment_do_not_break_the_reads()
+    {
+        var (document, claimId) = await ProcessAsync(FakeDocumentAnalyzer.Result("AccidentReport", 0.9,
+            FakeDocumentAnalyzer.Field(FieldKeys.PlateNumber, "34 ABC 123", "Araç plakası: 34 ABC 123")));
+        using (LoginAs(TestUsers.Manager))
+        await WithUnitOfWorkAsync(async () =>
+        {
+            var repository = GetRequiredService<IDocumentAnalysisRepository>();
+            var existing = (await repository.GetListAsync(includeDetails: true)).Single();
+            var documentEntity = await GetRequiredService<Embarance.Documents.IClaimDocumentRepository>().GetAsync(document.Id);
+            var pages = await GetRequiredService<IDocumentPageRepository>().GetListByVersionAsync(existing.DocumentVersionId);
+            var twin = new DocumentAnalysis(Guid.NewGuid(), documentEntity, existing.DocumentVersionId,
+                FakeDocumentAnalyzer.Result("AccidentReport", 0.9), pages, null, Guid.NewGuid);
+            Volo.Abp.ObjectHelper.TrySetProperty(twin, x => x.CreationTime, () => existing.CreationTime);
+            await repository.InsertAsync(twin);
+        });
+
+        await AsAsync(TestUsers.Manager, () => DocumentAppService.GetAnalysisAsync(document.Id, null));
+        await AsAsync(TestUsers.Manager, () => DocumentAppService.GetClaimExtractedFieldsAsync(claimId));
+    }
+
+    [Fact]
+    public async Task A_result_that_cannot_be_stored_fails_its_job_and_the_batch_goes_on()
+    {
+        var claim = await CreateClaimAsync();
+        var broken = await UploadAsync(claim.Id);
+        var healthy = await UploadAsync(claim.Id, OtherPdfContent, "ikinci.pdf");
+        Analyzer.Returns(FakeDocumentAnalyzer.Result("AccidentReport", 0.9) with { ModelName = null! });
+
+        await ProcessAllAsync();
+
+        var failed = await AsAsync(TestUsers.Manager, () => DocumentAppService.GetAsync(broken.Id));
+        (failed.Status, failed.Processing!.LastErrorCode).ShouldBe((DocumentStatus.Failed, ProcessingConstants.ErrorCodes.Unexpected));
+        (await AsAsync(TestUsers.Manager, () => DocumentAppService.GetAsync(healthy.Id))).Status.ShouldBe(DocumentStatus.Processed);
+    }
+
+    [Fact]
     public async Task The_claim_lists_the_fields_of_its_current_documents()
     {
         var claim = await CreateClaimAsync();

@@ -97,9 +97,11 @@ public class DocumentProcessingManager : DomainService
     /// Stores the checked analysis, applies a confident category, finishes the job and the document, and announces it.
     /// </summary>
     public async Task<DocumentAnalysis> CompleteAnalysisAsync(DocumentProcessingJob job, ClaimDocument document,
-        IReadOnlyList<DocumentPage> pages, DocumentAnalysisResult result, CancellationToken cancellationToken = default)
+        IReadOnlyList<DocumentPage> pages, DocumentAnalysisResult result, DocumentCategory? confirmedCategory,
+        CancellationToken cancellationToken = default)
     {
-        var analysis = new DocumentAnalysis(GuidGenerator.Create(), document, job.DocumentVersionId, result, pages, GuidGenerator.Create);
+        var analysis = new DocumentAnalysis(GuidGenerator.Create(), document, job.DocumentVersionId, result, pages,
+            confirmedCategory, GuidGenerator.Create);
         await _analysisRepository.InsertAsync(analysis, cancellationToken: cancellationToken);
         job.Succeed(analysis.ModelName, analysis.PromptVersion, Clock.Now);
 

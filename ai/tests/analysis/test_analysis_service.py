@@ -78,9 +78,12 @@ async def test_an_invalid_model_answer_is_repaired_once():
     assert "not valid" in model.calls[1][-1]["content"]
 
 
-async def test_two_invalid_answers_are_a_bad_response():
-    with pytest.raises(ModelBadResponse):
-        await analyze(FakeModel("x", "y"), request(page(1, "bir metin")))
+async def test_when_the_model_cannot_answer_the_rule_results_are_kept_for_review():
+    result = await analyze(FakeModel("x", "y", "x", "y"), request(page(1, "FATURA\nGenel Toplam: 1.250,00 TL KDV dahil")))
+
+    assert (result.classification.category, result.classification.method) == ("Invoice", "Rule")
+    assert {f.key for f in result.fields} == {"InvoiceAmount", "Currency"}
+    assert "ModelAnswerInvalid" in result.warnings
 
 
 async def test_an_unavailable_model_is_reported():

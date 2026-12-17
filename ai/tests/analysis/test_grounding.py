@@ -1,4 +1,4 @@
-from app.analysis.grounding import find_quote, fold
+from app.analysis.grounding import contains, find_quote, fold
 
 
 def test_fold_ignores_case_punctuation_spacing_and_turkish_i():
@@ -13,6 +13,11 @@ def test_a_loose_quote_is_replaced_by_the_sentence_that_holds_it():
     quote, exact = find_quote("kaza kadıköy oldu", "Kaza Kadıköy'de oldu. Hava yağmurluydu.")
 
     assert (quote, exact) == ("Kaza Kadıköy'de oldu.", False)
+
+
+def test_a_currency_symbol_is_found_as_written():
+    assert contains("Genel Toplam: 1.250 ₺", "₺")
+    assert not contains("Genel Toplam: 1.250 TL", "€")
 
 
 def test_a_quote_that_is_not_in_the_text_is_rejected():
