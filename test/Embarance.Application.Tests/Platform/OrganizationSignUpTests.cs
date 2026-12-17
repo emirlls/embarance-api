@@ -23,10 +23,14 @@ public class OrganizationSignUpTests : EmbaranceApplicationTestBase
     private IPlatformSettingsAppService PlatformSettings => GetRequiredService<IPlatformSettingsAppService>();
     private RecordingOrganizationProvisioner Provisioner => GetRequiredService<RecordingOrganizationProvisioner>();
 
-    private static OrganizationSignUpDto Input(string code = "demo-sigorta") => new()
+    private IIdentityUserRepository Accounts => GetRequiredService<IIdentityUserRepository>();
+
+    private static OrganizationSignUpDto Input(string code = "leylek-sigorta", string userName = "emir.leylek",
+        string email = "emir.leylek@example.test") => new()
     {
         OrganizationCode = code,
-        EmailAddress = "kurucu@example.test",
+        UserName = userName,
+        EmailAddress = email,
         Password = "Guclu!Parola1"
     };
 
@@ -37,14 +41,38 @@ public class OrganizationSignUpTests : EmbaranceApplicationTestBase
     }
 
     [Fact]
-    public async Task Signing_up_opens_the_organization_with_the_registrant_as_its_admin()
+    public async Task Signing_up_opens_an_account_and_an_organization_it_administers()
     {
         var result = await SignUp.RegisterAsync(Input());
 
-        var opened = Provisioner.Opened.ShouldHaveSingleItem();
-        opened.ShouldBe(("demo-sigorta", "kurucu@example.test", "Guclu!Parola1"));
-        result.OrganizationCode.ShouldBe("demo-sigorta");
-        result.UserName.ShouldBe("admin");
+        var account = (await Accounts.FindByNormalizedUserNameAsync("EMIR.LEYLEK")).ShouldNotBeNull();
+        (account.Email, account.TenantId).ShouldBe(("emir.leylek@example.test", (Guid?)null));
+        Provisioner.Opened.ShouldHaveSingleItem().ShouldBe(("leylek-sigorta", account.Id));
+        (result.OrganizationCode, result.UserName).ShouldBe(("leylek-sigorta", "emir.leylek"));
+    }
+
+    [Fact]
+    public async Task A_user_name_or_e_mail_address_of_another_account_is_refused_as_a_conflict()
+    {
+        await SignUp.RegisterAsync(Input());
+
+        (await Should.ThrowAsync<BusinessException>(() => SignUp.RegisterAsync(Input("baska-sigorta", email: "baska@example.test"))))
+            .Code.ShouldBe(ExceptionCodes.Account.UserNameTaken);
+        (await Should.ThrowAsync<BusinessException>(() => SignUp.RegisterAsync(Input("baska-sigorta", userName: "baska"))))
+            .Code.ShouldBe(ExceptionCodes.Account.EmailTaken);
+        Provisioner.Opened.Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData("em")]
+    [InlineData("emir leylek")]
+    [InlineData(".emir")]
+    [InlineData("emir@leylek")]
+    public async Task User_names_are_letters_digits_and_inner_dots_hyphens_or_underscores(string userName)
+    {
+        await Should.ThrowAsync<AbpValidationException>(() => SignUp.RegisterAsync(Input(userName: userName)));
+
+        Provisioner.Opened.ShouldBeEmpty();
     }
 
     [Theory]

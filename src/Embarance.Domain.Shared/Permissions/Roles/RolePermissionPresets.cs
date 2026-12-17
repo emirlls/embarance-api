@@ -5,27 +5,17 @@ using Embarance.Enums;
 using Embarance.Permissions.AuditLogs;
 using Embarance.Permissions.Claims;
 using Embarance.Permissions.Documents;
+using Embarance.Permissions.Members;
 using Embarance.Permissions.Reports;
 
 namespace Embarance.Permissions.Roles;
 
 /// <summary>
-/// The permissions each tenant role grants. Roles only choose permissions; every check in the code is made by
-/// permission name, so a tenant can still fine-tune a role later.
+/// The permissions each organization role grants to its members. Roles only choose permissions; every check in the
+/// code is made by permission name.
 /// </summary>
 public static class RolePermissionPresets
 {
-    /// <summary>ABP Identity permissions a tenant admin needs to invite, edit and disable users.</summary>
-    public static readonly IReadOnlyList<string> IdentityUserManagementPermissions =
-    [
-        "AbpIdentity.Users",
-        "AbpIdentity.Users.Create",
-        "AbpIdentity.Users.Update",
-        "AbpIdentity.Users.Update.ManageRoles",
-        "AbpIdentity.Users.Delete",
-        "AbpIdentity.Roles"
-    ];
-
     public static readonly IReadOnlyList<string> AllEmbarancePermissions =
     [
         ClaimPermissions.Default, ClaimPermissions.ViewAll, ClaimPermissions.Create, ClaimPermissions.Update,
@@ -64,7 +54,7 @@ public static class RolePermissionPresets
         AllEmbarancePermissions.Where(permission => permission != AuditLogPermissions.Default).ToArray();
 
     private static readonly string[] TenantAdminPermissions =
-        [.. AllEmbarancePermissions, .. IdentityUserManagementPermissions];
+        [.. AllEmbarancePermissions, MemberPermissions.Default, MemberPermissions.Manage];
 
     public static IReadOnlyCollection<string> GetPermissions(EmbaranceRole role) => role switch
     {

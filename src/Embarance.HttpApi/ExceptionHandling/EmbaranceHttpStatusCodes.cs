@@ -25,6 +25,14 @@ public static class EmbaranceHttpStatusCodes
         [ExceptionCodes.Note.NotFound] = HttpStatusCode.NotFound,
         [ExceptionCodes.ClaimTask.NotFound] = HttpStatusCode.NotFound,
         [ExceptionCodes.Note.NotAuthor] = HttpStatusCode.Forbidden,
+        [ExceptionCodes.Membership.NotFound] = HttpStatusCode.NotFound,
+        [ExceptionCodes.Account.NotFound] = HttpStatusCode.NotFound,
+        // Accounts are unique across the platform; memberships keep an administrator and are not one's own to change.
+        [ExceptionCodes.Account.UserNameTaken] = HttpStatusCode.Conflict,
+        [ExceptionCodes.Account.EmailTaken] = HttpStatusCode.Conflict,
+        [ExceptionCodes.Membership.AlreadyMember] = HttpStatusCode.Conflict,
+        [ExceptionCodes.Membership.OwnMembership] = HttpStatusCode.Conflict,
+        [ExceptionCodes.Membership.LastAdmin] = HttpStatusCode.Conflict,
 
         // Opening an organization: closed by the platform, or the code is someone else's.
         [ExceptionCodes.SignUp.Disabled] = HttpStatusCode.Forbidden,

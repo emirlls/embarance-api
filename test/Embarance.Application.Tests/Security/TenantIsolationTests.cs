@@ -7,14 +7,17 @@ using Embarance.Constants;
 using Embarance.Dtos.Claims;
 using Embarance.Dtos.Documents;
 using Embarance.Dtos.Findings;
+using Embarance.Dtos.Members;
 using Embarance.Dtos.Reviews;
 using Embarance.Enums;
 using Embarance.Fakes;
 using Embarance.Findings;
+using Embarance.Identity;
 using Embarance.Processing;
 using Embarance.Services.Audit;
 using Embarance.Services.Claims;
 using Embarance.Services.Findings;
+using Embarance.Services.Members;
 using Embarance.Services.Reviews;
 using Shouldly;
 using Volo.Abp;
@@ -49,7 +52,7 @@ public class TenantIsolationTests : EmbaranceApplicationTestBase
         Clock.Offset = TimeSpan.Zero;
     }
 
-    private sealed record TenantAWorld(Guid ClaimId, Guid DocumentId, Guid FindingId, Guid NoteId, Guid TaskId);
+    private sealed record TenantAWorld(Guid ClaimId, Guid DocumentId, Guid FindingId, Guid NoteId, Guid TaskId, Guid MembershipId = default);
 
     private async Task<TenantAWorld> CreateTenantAWorldAsync()
     {
@@ -73,7 +76,8 @@ public class TenantIsolationTests : EmbaranceApplicationTestBase
             var note = await NoteAppService.CreateAsync(claim.Id, new CreateClaimNoteDto { Text = "Ekspertiz bekleniyor" });
             var task = await TaskAppService.CreateAsync(claim.Id,
                 new CreateClaimTaskDto { Title = "Ekspertiz iste", AssignedUserId = TestUsers.Adjuster.Id });
-            return new TenantAWorld(claim.Id, document.Id, finding.Id, note.Id, task.Id);
+            var membershipId = (await GetRequiredService<IOrganizationMembershipRepository>().FindByUserAsync(TestUsers.Adjuster.Id))!.Id;
+            return new TenantAWorld(claim.Id, document.Id, finding.Id, note.Id, task.Id, membershipId);
         }
     }
 
@@ -137,6 +141,14 @@ public class TenantIsolationTests : EmbaranceApplicationTestBase
                     new DecideFieldDto { FieldKey = FieldKeys.PlateNumber, Kind = FieldDecisionKind.Confirmed }),
             [$"{nameof(IDocumentReviewAppService)}.{nameof(IDocumentReviewAppService.CompleteAsync)}"] = () => ReviewAppService.CompleteAsync(a.DocumentId),
 
+            // Claims managers do not manage members; the other organization's administrator does.
+            [$"{nameof(IMemberAppService)}.{nameof(IMemberAppService.ChangeRoleAsync)}"] = () =>
+                AsOtherTenantAdmin(members => members.ChangeRoleAsync(a.MembershipId, new MemberRoleDto { Role = EmbaranceRole.Auditor })),
+            [$"{nameof(IMemberAppService)}.{nameof(IMemberAppService.DeactivateAsync)}"] = () =>
+                AsOtherTenantAdmin(members => members.DeactivateAsync(a.MembershipId)),
+            [$"{nameof(IMemberAppService)}.{nameof(IMemberAppService.ActivateAsync)}"] = () =>
+                AsOtherTenantAdmin(members => members.ActivateAsync(a.MembershipId, new MemberRoleDto { Role = EmbaranceRole.Auditor })),
+
             // Claims managers do not read the audit log; the other tenant's auditor does.
             [$"{nameof(IAuditLogAppService)}.{nameof(IAuditLogAppService.GetClaimChangesAsync)}"] = async () =>
             {
@@ -146,6 +158,14 @@ public class TenantIsolationTests : EmbaranceApplicationTestBase
                 }
             },
         };
+    }
+
+    private async Task AsOtherTenantAdmin(Func<IMemberAppService, Task> call)
+    {
+        using (LoginAs(TestUsers.OtherTenantAdmin))
+        {
+            await call(GetRequiredService<IMemberAppService>());
+        }
     }
 
     [Fact]
@@ -204,6 +224,8 @@ public class TenantIsolationTests : EmbaranceApplicationTestBase
             (await DocumentAppService.GetListAsync(a.ClaimId)).Items.Single().Status.ShouldNotBe(DocumentStatus.Rejected);
             (await NoteAppService.GetListAsync(a.ClaimId)).Items.Count.ShouldBe(1);
             (await TaskAppService.GetListAsync(a.ClaimId)).Items.Single().Status.ShouldBe(ClaimTaskStatus.Open);
+            var adjuster = (await GetRequiredService<IOrganizationMembershipRepository>().GetAsync(a.MembershipId));
+            (adjuster.Role, adjuster.IsActive).ShouldBe((EmbaranceRole.ClaimsAdjuster, true));
             (await AnalysisAppService.GetFindingsAsync(a.ClaimId)).Items.Single(f => f.Id == a.FindingId).ReviewStatus
                 .ShouldBe(FindingReviewStatus.Open);
         }

@@ -57,6 +57,17 @@
     "Embarance:SignUp:Disabled": "Yeni organizasyon kaydı şu anda kapalı. Organizasyonunuzu platform yöneticisi açabilir.",
     "Embarance:SignUp:OrganizationCodeTaken": "Bu organizasyon kodu kullanılıyor. Başka bir kod seçin.",
     "Permission:Embarance.Platform": "Platform",
-    "Permission:Embarance.Platform.Settings": "Platform ayarlarını yönetme"
+    "Permission:Embarance.Platform.Settings": "Platform ayarlarını yönetme",
+    "Embarance:Account:UserNameTaken": "Bu kullanıcı adı başka bir hesabın. Başka bir kullanıcı adı seçin.",
+    "Embarance:Account:EmailTaken": "Bu e-posta adresiyle açılmış bir hesap var. Hesabınız varsa oturum açıp yeni organizasyonu oradan açın.",
+    "Embarance:Account:NotFound": "Bu kullanıcı adı ya da e-postayla bir hesap bulunamadı.",
+    "Embarance:Membership:NotFound": "Üye bulunamadı.",
+    "Embarance:Membership:InvalidRole": "Geçersiz rol.",
+    "Embarance:Membership:AlreadyMember": "Bu hesap zaten organizasyonun etkin üyesi.",
+    "Embarance:Membership:OwnMembership": "Kendi üyeliğinizi değiştiremezsiniz; başka bir yönetici değiştirebilir.",
+    "Embarance:Membership:LastAdmin": "Organizasyonun son yöneticisi kaldırılamaz ya da rolü düşürülemez. Önce başka bir üyeyi yönetici yapın.",
+    "Permission:Embarance.Members": "Üyeler",
+    "Permission:Embarance.Members.Default": "Üyeleri görme",
+    "Permission:Embarance.Members.Manage": "Üyeleri yönetme"
   }
 }

@@ -3,9 +3,9 @@ using System.Threading.Tasks;
 
 namespace Embarance.Tenancy;
 
-/// <summary>Opens an organization (tenant) with its roles and an administrator, as the platform admin would.</summary>
+/// <summary>Opens an organization (tenant) with an account as its first administrator.</summary>
 public interface IOrganizationProvisioner
 {
     /// <returns>The new organization's id.</returns>
-    Task<Guid> OpenAsync(string code, string adminEmail, string adminPassword);
+    Task<Guid> OpenAsync(string code, Guid adminUserId);
 }

@@ -5,14 +5,14 @@ using Embarance.Tenancy;
 
 namespace Embarance.Fakes;
 
-/// <summary>Records the organizations it was asked to open; tenants and users live in the host database.</summary>
+/// <summary>Records the organizations it was asked to open; tenants live in the host database.</summary>
 public class RecordingOrganizationProvisioner : IOrganizationProvisioner
 {
-    public List<(string Code, string AdminEmail, string AdminPassword)> Opened { get; } = [];
+    public List<(string Code, Guid AdminUserId)> Opened { get; } = [];
 
-    public Task<Guid> OpenAsync(string code, string adminEmail, string adminPassword)
+    public Task<Guid> OpenAsync(string code, Guid adminUserId)
     {
-        Opened.Add((code, adminEmail, adminPassword));
+        Opened.Add((code, adminUserId));
         return Task.FromResult(Guid.NewGuid());
     }
 }

@@ -16,6 +16,22 @@ public static class ExceptionCodes
         public const string OrganizationCodeTaken = $"{Namespace}:SignUp:OrganizationCodeTaken";
     }
 
+    public static class Account
+    {
+        public const string UserNameTaken = $"{Namespace}:Account:UserNameTaken";
+        public const string EmailTaken = $"{Namespace}:Account:EmailTaken";
+        public const string NotFound = $"{Namespace}:Account:NotFound";
+    }
+
+    public static class Membership
+    {
+        public const string NotFound = $"{Namespace}:Membership:NotFound";
+        public const string InvalidRole = $"{Namespace}:Membership:InvalidRole";
+        public const string AlreadyMember = $"{Namespace}:Membership:AlreadyMember";
+        public const string OwnMembership = $"{Namespace}:Membership:OwnMembership";
+        public const string LastAdmin = $"{Namespace}:Membership:LastAdmin";
+    }
+
     public static class Claim
     {
         public const string NotFound = $"{Namespace}:Claim:NotFound";

@@ -1,8 +1,10 @@
+using System;
 using System.Linq;
 using Embarance.Enums;
 using Embarance.Permissions.AuditLogs;
 using Embarance.Permissions.Claims;
 using Embarance.Permissions.Documents;
+using Embarance.Permissions.Members;
 using Embarance.Permissions.Roles;
 using Shouldly;
 using Xunit;
@@ -20,10 +22,24 @@ public class RolePermissionPresetsTests
     }
 
     [Fact]
-    public void Tenant_admin_manages_the_tenant_users()
+    public void Only_the_organization_admin_manages_members()
     {
         RolePermissionPresets.GetPermissions(EmbaranceRole.TenantAdmin)
-            .ShouldContain(RolePermissionPresets.IdentityUserManagementPermissions.First());
+            .ShouldContain(MemberPermissions.Manage);
+        foreach (var role in Enum.GetValues<EmbaranceRole>().Where(r => r != EmbaranceRole.TenantAdmin))
+        {
+            RolePermissionPresets.GetPermissions(role).ShouldNotContain(MemberPermissions.Manage);
+        }
+    }
+
+    [Fact]
+    public void No_organization_role_manages_platform_accounts()
+    {
+        // Accounts can belong to several organizations, so no organization may edit them through ABP Identity.
+        foreach (var role in Enum.GetValues<EmbaranceRole>())
+        {
+            RolePermissionPresets.GetPermissions(role).ShouldNotContain(p => p.StartsWith("AbpIdentity."));
+        }
     }
 
     [Fact]

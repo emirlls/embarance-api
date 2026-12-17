@@ -4,7 +4,9 @@ using Embarance.Analysis;
 using Embarance.Repositories.Analysis;
 using Embarance.Claims;
 using Embarance.Documents;
+using Embarance.Identity;
 using Embarance.Repositories.Claims;
+using Embarance.Repositories.Identity;
 using Embarance.Repositories.Documents;
 using Embarance.Processing;
 using Embarance.Repositories.Processing;
@@ -27,6 +29,7 @@ public class EmbaranceEntityFrameworkCoreModule : AbpModule
         context.Services.AddAbpDbContext<EmbaranceDbContext>(options =>
         {
             options.AddRepository<ClaimFile, EfCoreClaimFileRepository>();
+            options.AddRepository<OrganizationMembership, EfCoreOrganizationMembershipRepository>();
             options.AddRepository<ClaimNumberSequence, EfCoreClaimNumberSequenceRepository>();
             options.AddRepository<ClaimDocument, EfCoreClaimDocumentRepository>();
             options.AddRepository<DocumentProcessingJob, EfCoreDocumentProcessingJobRepository>();

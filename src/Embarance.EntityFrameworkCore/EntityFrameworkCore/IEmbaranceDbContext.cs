@@ -4,6 +4,7 @@ using Embarance.Documents;
 using Embarance.Findings;
 using Embarance.Analysis;
 using Embarance.Processing;
+using Embarance.Identity;
 using Embarance.Reviews;
 using Microsoft.EntityFrameworkCore;
 using Volo.Abp.Data;
@@ -29,4 +30,5 @@ public interface IEmbaranceDbContext : IEfCoreDbContext
     DbSet<FieldDecision> FieldDecisions { get; }
     DbSet<ClaimNote> ClaimNotes { get; }
     DbSet<ClaimTask> ClaimTasks { get; }
+    DbSet<OrganizationMembership> OrganizationMemberships { get; }
 }

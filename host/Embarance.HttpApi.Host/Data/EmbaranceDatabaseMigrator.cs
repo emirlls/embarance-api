@@ -13,8 +13,8 @@ using Volo.Abp.Identity;
 namespace Embarance.Data;
 
 /// <summary>
-/// Applies migrations and seeds the host (platform admin, OpenIddict clients) at startup, then gives existing tenants
-/// the role permissions added since they were created.
+/// Applies migrations and seeds the host (platform admin, OpenIddict clients) at startup, then gives every
+/// organization member the permissions their role has now.
 /// </summary>
 public class EmbaranceDatabaseMigrator : ITransientDependency
 {
@@ -52,8 +52,8 @@ public class EmbaranceDatabaseMigrator : ITransientDependency
                 .WithProperty(IdentityDataSeedContributor.AdminEmailPropertyName,
                     _configuration[AdminEmailKey] ?? IdentityDataSeedContributor.AdminEmailDefaultValue)
                 .WithProperty(IdentityDataSeedContributor.AdminPasswordPropertyName, GetAdminPassword()));
-        var tenants = await scope.ServiceProvider.GetRequiredService<TenantRoleSynchronizer>().SyncAsync();
-        _logger.LogInformation("Roles of {TenantCount} tenants are up to date. Database is ready.", tenants);
+        var memberships = await scope.ServiceProvider.GetRequiredService<MembershipPermissionSynchronizer>().SyncAsync();
+        _logger.LogInformation("Permissions of {MembershipCount} organization members are up to date. Database is ready.", memberships);
     }
 
     /// <summary>The platform admin's first password comes from the environment; there is deliberately no default.</summary>

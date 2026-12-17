@@ -6,18 +6,24 @@ using Embarance.Permissions.Platform;
 using Embarance.Permissions.Roles;
 using Embarance.Security;
 using Volo.Abp.Authorization.Permissions;
+using Volo.Abp.MultiTenancy;
 using Volo.Abp.Security.Claims;
 
 namespace Embarance.Fakes;
 
-/// <summary>Grants each test user exactly the permissions of their role preset, so authorization runs for real.</summary>
+/// <summary>
+/// Grants each test user exactly the permissions of their role preset inside their own organization, as the member
+/// permissions do, so authorization runs for real.
+/// </summary>
 public class RolePermissionChecker : IPermissionChecker
 {
     private readonly ICurrentPrincipalAccessor _currentPrincipalAccessor;
+    private readonly ICurrentTenant _currentTenant;
 
-    public RolePermissionChecker(ICurrentPrincipalAccessor currentPrincipalAccessor)
+    public RolePermissionChecker(ICurrentPrincipalAccessor currentPrincipalAccessor, ICurrentTenant currentTenant)
     {
         _currentPrincipalAccessor = currentPrincipalAccessor;
+        _currentTenant = currentTenant;
     }
 
     public Task<bool> IsGrantedAsync(string name) => IsGrantedAsync(_currentPrincipalAccessor.Principal, name);
@@ -39,15 +45,15 @@ public class RolePermissionChecker : IPermissionChecker
         return Task.FromResult(result);
     }
 
-    private static bool IsGranted(ClaimsPrincipal? principal, string name)
+    private bool IsGranted(ClaimsPrincipal? principal, string name)
     {
         var userId = principal?.FindFirst(AbpClaimTypes.UserId)?.Value;
         if (string.Equals(TestUsers.PlatformAdmin.Id.ToString(), userId, StringComparison.OrdinalIgnoreCase))
         {
-            return name == PlatformPermissions.Settings;
+            return _currentTenant.Id is null && name == PlatformPermissions.Settings;
         }
 
         var user = TestUsers.All.FirstOrDefault(u => string.Equals(u.Id.ToString(), userId, StringComparison.OrdinalIgnoreCase));
-        return user?.Role is { } role && RolePermissionPresets.GetPermissions(role).Contains(name);
+        return user?.Role is { } role && user.TenantId == _currentTenant.Id && RolePermissionPresets.GetPermissions(role).Contains(name);
     }
 }

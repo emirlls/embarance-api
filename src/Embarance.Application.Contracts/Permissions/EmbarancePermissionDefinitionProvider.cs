@@ -2,6 +2,7 @@ using Embarance.Localization;
 using Embarance.Permissions.AuditLogs;
 using Embarance.Permissions.Claims;
 using Embarance.Permissions.Documents;
+using Embarance.Permissions.Members;
 using Embarance.Permissions.Platform;
 using Embarance.Permissions.Reports;
 using Volo.Abp.Authorization.Permissions;
@@ -46,6 +47,9 @@ public class EmbarancePermissionDefinitionProvider : PermissionDefinitionProvide
 
         var reports = context.AddGroup(ReportPermissions.GroupName, L(ReportPermissions.GroupName));
         Add(reports, ReportPermissions.Default);
+
+        var members = context.AddGroup(MemberPermissions.GroupName, L(MemberPermissions.GroupName));
+        AddChild(Add(members, MemberPermissions.Default), MemberPermissions.Manage);
 
         var platform = context.AddGroup(PlatformPermissions.GroupName, L(PlatformPermissions.GroupName));
         platform.AddPermission(PlatformPermissions.Settings, L(PlatformPermissions.Settings), MultiTenancySides.Host);
