@@ -16,7 +16,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import FastAPI, File, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
 from app.analysis.ollama import ChatModel, ModelError, OllamaModel
@@ -25,6 +25,7 @@ from app.analysis.service import DocumentAnalyzer
 from app.config import Settings, get_settings
 from app.errors import ExtractionError
 from app.extraction import DocumentExtractor
+from app.observability import RequestMetrics, configure_logging, endpoint_of
 from app.ocr import OcrEngine, TesseractOcrEngine
 from app.schemas import ExtractionResponse
 from app.summary.schemas import SummaryRequest, SummaryResponse
@@ -49,6 +50,7 @@ def create_app(settings: Settings | None = None, engine: OcrEngine | None = None
     analyzer = DocumentAnalyzer(model)
     summarizer = ClaimSummarizer(model)
     slots = asyncio.Semaphore(settings.max_parallel_documents)
+    metrics = RequestMetrics()
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -66,9 +68,13 @@ def create_app(settings: Settings | None = None, engine: OcrEngine | None = None
         correlation_id = raw if _CORRELATION_ID.match(raw) else "-"
         started = time.perf_counter()
         response = await call_next(request)
-        if not request.url.path.startswith("/health"):
-            logger.info("%s %s -> %s in %.0f ms (correlation %s)", request.method, request.url.path,
-                        response.status_code, (time.perf_counter() - started) * 1000, correlation_id)
+        endpoint = endpoint_of(request)
+        if endpoint is not None:
+            elapsed = time.perf_counter() - started
+            metrics.observe(endpoint, response.status_code, elapsed)
+            logger.info("%s %s -> %s", request.method, endpoint, response.status_code, extra={
+                "correlation_id": correlation_id, "method": request.method, "path": endpoint,
+                "status": response.status_code, "duration_ms": round(elapsed * 1000)})
         return response
 
     @app.exception_handler(ExtractionError)
@@ -77,8 +83,12 @@ def create_app(settings: Settings | None = None, engine: OcrEngine | None = None
 
     @app.exception_handler(ModelError)
     async def model_error(_: Request, error: ModelError) -> JSONResponse:
-        logger.warning("Model call failed: %s", error.code)
+        logger.warning("Model call failed: %s", error.code, extra={"code": error.code})
         return JSONResponse(status_code=error.status_code, content={"code": error.code})
+
+    @app.get("/metrics")
+    async def scrape() -> Response:
+        return Response(metrics.render(), media_type=metrics.content_type)
 
     @app.get("/health/live")
     async def live() -> dict:
@@ -128,5 +138,5 @@ async def _read_limited(file: UploadFile, limit: int) -> bytes:
 
 def build_app() -> FastAPI:
     """Entry point for uvicorn (``--factory``): reads the environment and finds the Tesseract binary."""
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configure_logging()
     return create_app()

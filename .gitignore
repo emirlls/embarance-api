@@ -18,3 +18,5 @@ Logs/
 **/appsettings.secrets.json
 *.pfx
 *.tar.gz
+backups/
+load/results/

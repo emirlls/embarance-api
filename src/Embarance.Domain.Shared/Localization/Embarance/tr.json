@@ -34,6 +34,8 @@
     "Permission:Embarance.Claims.ManageRequirements": "Gerekli belge listesini yönetme",
     "Permission:Embarance.AuditLogs": "Denetim kayıtları",
     "Permission:Embarance.AuditLogs.Default": "Denetim kayıtlarını görüntüleme",
+    "Permission:Embarance.Reports": "Raporlar",
+    "Permission:Embarance.Reports.Default": "Pilot ölçütlerini görüntüleme",
     "Embarance:Document:NotInReview": "Belge incelemede değil.",
     "Embarance:Document:ReviewIncomplete": "İncelemeyi bitirmek için şu alanlara karar verin: {fields}.",
     "Embarance:Finding:NotFound": "Bulgu bulunamadı.",
