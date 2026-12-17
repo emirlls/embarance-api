@@ -2,6 +2,7 @@ using Embarance.Localization;
 using Embarance.Permissions.AuditLogs;
 using Embarance.Permissions.Claims;
 using Embarance.Permissions.Documents;
+using Embarance.Permissions.Platform;
 using Embarance.Permissions.Reports;
 using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.Localization;
@@ -10,8 +11,8 @@ using Volo.Abp.MultiTenancy;
 namespace Embarance.Permissions;
 
 /// <summary>
-/// Every Embarance permission is tenant-side: claim data only exists inside a tenant, so the platform (host) never
-/// holds these permissions.
+/// Claim, document, audit and report permissions are tenant-side: claim data only exists inside a tenant, so the
+/// platform (host) never holds them. Platform permissions are host-side and never exist inside a tenant.
 /// </summary>
 public class EmbarancePermissionDefinitionProvider : PermissionDefinitionProvider
 {
@@ -45,6 +46,9 @@ public class EmbarancePermissionDefinitionProvider : PermissionDefinitionProvide
 
         var reports = context.AddGroup(ReportPermissions.GroupName, L(ReportPermissions.GroupName));
         Add(reports, ReportPermissions.Default);
+
+        var platform = context.AddGroup(PlatformPermissions.GroupName, L(PlatformPermissions.GroupName));
+        platform.AddPermission(PlatformPermissions.Settings, L(PlatformPermissions.Settings), MultiTenancySides.Host);
     }
 
     private static PermissionDefinition Add(PermissionGroupDefinition group, string name)

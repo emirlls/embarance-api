@@ -20,17 +20,26 @@ public static class TestUsers
 
     public static readonly TestUser OtherTenantAuditor = new(Guid.Parse("b0000000-0000-0000-0000-000000000002"), TenantB, "deniz", EmbaranceRole.Auditor);
 
+    /// <summary>The platform (host) administrator: no tenant, no tenant role; not part of <see cref="All"/>.</summary>
+    public static readonly TestUser PlatformAdmin = new(Guid.Parse("c0000000-0000-0000-0000-000000000001"), null, "admin", null);
+
     public static readonly IReadOnlyList<TestUser> All = [Manager, Adjuster, Operator, Auditor, OtherTenantManager, OtherTenantAuditor];
 }
 
-public sealed record TestUser(Guid Id, Guid TenantId, string UserName, EmbaranceRole Role)
+public sealed record TestUser(Guid Id, Guid? TenantId, string UserName, EmbaranceRole? Role)
 {
-    public ClaimsPrincipal ToPrincipal() => new(new ClaimsIdentity(
-        new List<Claim>
+    public ClaimsPrincipal ToPrincipal()
+    {
+        var claims = new List<Claim>
         {
             new(AbpClaimTypes.UserId, Id.ToString()),
-            new(AbpClaimTypes.UserName, UserName),
-            new(AbpClaimTypes.TenantId, TenantId.ToString())
-        },
-        authenticationType: "Test"));
+            new(AbpClaimTypes.UserName, UserName)
+        };
+        if (TenantId is { } tenantId)
+        {
+            claims.Add(new Claim(AbpClaimTypes.TenantId, tenantId.ToString()));
+        }
+
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, authenticationType: "Test"));
+    }
 }

@@ -10,6 +10,12 @@ public static class ExceptionCodes
         public const string Required = $"{Namespace}:Tenant:Required";
     }
 
+    public static class SignUp
+    {
+        public const string Disabled = $"{Namespace}:SignUp:Disabled";
+        public const string OrganizationCodeTaken = $"{Namespace}:SignUp:OrganizationCodeTaken";
+    }
+
     public static class Claim
     {
         public const string NotFound = $"{Namespace}:Claim:NotFound";

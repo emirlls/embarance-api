@@ -67,6 +67,18 @@ public class EmbaranceApplicationTestModule : AbpModule
         context.Services.Replace(ServiceDescriptor.Singleton<IDynamicPermissionDefinitionStore, NullDynamicPermissionDefinitionStore>());
         context.Services.Replace(ServiceDescriptor.Transient<IPermissionChecker, RolePermissionChecker>());
         context.Services.TryAddSingleton(_ => Substitute.For<ITenantRepository>());
+        // The identity manager checks passwords here; its other stores are never reached in these tests.
+        context.Services.TryAddSingleton(_ => Substitute.For<IIdentityRoleRepository>());
+        context.Services.TryAddSingleton(_ => Substitute.For<IOrganizationUnitRepository>());
+        context.Services.TryAddSingleton(_ => Substitute.For<IIdentityLinkUserRepository>());
+        context.Services.AddSingleton<RecordingOrganizationProvisioner>();
+        context.Services.Replace(ServiceDescriptor.Transient<Embarance.Tenancy.IOrganizationProvisioner>(provider =>
+            provider.GetRequiredService<RecordingOrganizationProvisioner>()));
+        context.Services.AddSingleton<InMemorySettingStore>();
+        context.Services.Replace(ServiceDescriptor.Singleton<Volo.Abp.Settings.ISettingStore>(provider =>
+            provider.GetRequiredService<InMemorySettingStore>()));
+        context.Services.Replace(ServiceDescriptor.Singleton<Embarance.Tenancy.IGlobalSettingWriter>(provider =>
+            provider.GetRequiredService<InMemorySettingStore>()));
         // The test database has no audit tables; tests set what the audit store answers.
         context.Services.Replace(ServiceDescriptor.Singleton(_ => Substitute.For<Volo.Abp.AuditLogging.IAuditLogRepository>()));
         context.Services.Replace(ServiceDescriptor.Singleton(_ => CreateUserRepository()));

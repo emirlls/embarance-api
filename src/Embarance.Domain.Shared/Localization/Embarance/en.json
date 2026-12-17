@@ -53,6 +53,10 @@
     "Embarance:Task:NotOpen": "A completed or cancelled task cannot be changed.",
     "Permission:Embarance.Claims.AddNotes": "Add notes",
     "Permission:Embarance.Claims.ManageTasks": "Manage tasks",
-    "Permission:Embarance.Documents.ReviewFields": "Review extracted fields"
+    "Permission:Embarance.Documents.ReviewFields": "Review extracted fields",
+    "Embarance:SignUp:Disabled": "Signing up new organizations is turned off. The platform administrator can open your organization.",
+    "Embarance:SignUp:OrganizationCodeTaken": "This organization code is in use. Choose another code.",
+    "Permission:Embarance.Platform": "Platform",
+    "Permission:Embarance.Platform.Settings": "Manage platform settings"
   }
 }
