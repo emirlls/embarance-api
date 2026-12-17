@@ -7,6 +7,7 @@ using Embarance.Claims;
 using Embarance.Constants;
 using Embarance.Enums;
 using Embarance.Etos;
+using Embarance.Mappings;
 using Embarance.Processing;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -113,21 +114,22 @@ public class ClaimAnalysisRunner : ITransientDependency
 
     private async Task<bool> RunAsync(Guid id, CancellationToken cancellationToken)
     {
-        List<ClaimFact>? facts;
+        if (!await StartAsync(id, cancellationToken))
+        {
+            return false;
+        }
+
+        List<ClaimFact> facts;
         try
         {
-            facts = await StartAsync(id, cancellationToken);
+            facts = await StoreFindingsAsync(id, cancellationToken);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException and not AbpDbConcurrencyException)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
+            // The attempt is already counted (started in its own transaction): it is retried, then failed for good.
             Logger.LogError(exception, "Claim analysis {AnalysisId} failed.", id);
             await FailAsync(id, cancellationToken);
             return true;
-        }
-
-        if (facts is null)
-        {
-            return false;
         }
 
         var (statements, model, promptVersion, warning) = await SummarizeAsync(id, facts, cancellationToken);
@@ -135,29 +137,34 @@ public class ClaimAnalysisRunner : ITransientDependency
         return true;
     }
 
-    /// <returns>The facts for the summary, or <c>null</c> when there is nothing to run (not due, or taken by another worker).</returns>
-    private async Task<List<ClaimFact>?> StartAsync(Guid id, CancellationToken cancellationToken)
+    /// <returns><c>false</c> when there is nothing to run (not due, or taken by another worker).</returns>
+    private async Task<bool> StartAsync(Guid id, CancellationToken cancellationToken)
     {
         try
         {
             using var unitOfWork = _unitOfWorkManager.Begin(requiresNew: true, isTransactional: true);
             var analysis = await _analysisRepository.GetAsync(id, cancellationToken: cancellationToken);
-            var now = _clock.Now;
-            List<ClaimFact>? facts = null;
-            if (analysis.Start(now))
-            {
-                facts = await StoreFindingsAsync(analysis, now, cancellationToken);
-            }
-
+            var started = analysis.Start(_clock.Now);
             await _analysisRepository.UpdateAsync(analysis, cancellationToken: cancellationToken);
             await unitOfWork.CompleteAsync(cancellationToken);
-            return facts;
+            return started;
         }
         catch (AbpDbConcurrencyException)
         {
             // The claim changed (a new request) or another worker took it at the same moment: it runs again later.
-            return null;
+            return false;
         }
+    }
+
+    /// <summary>Evaluates the rules and stores the findings (one transaction, so they show at once).</summary>
+    /// <returns>The facts for the summary.</returns>
+    private async Task<List<ClaimFact>> StoreFindingsAsync(Guid id, CancellationToken cancellationToken)
+    {
+        using var unitOfWork = _unitOfWorkManager.Begin(requiresNew: true, isTransactional: true);
+        var analysis = await _analysisRepository.GetAsync(id, cancellationToken: cancellationToken);
+        var facts = await StoreFindingsAsync(analysis, _clock.Now, cancellationToken);
+        await unitOfWork.CompleteAsync(cancellationToken);
+        return facts;
     }
 
     private async Task<List<ClaimFact>> StoreFindingsAsync(ClaimAnalysis analysis, DateTime now, CancellationToken cancellationToken)
@@ -183,8 +190,15 @@ public class ClaimAnalysisRunner : ITransientDependency
     }
 
     private async Task<(List<SummaryStatement> Statements, string Model, string PromptVersion, string? Warning)> SummarizeAsync(
-        Guid id, List<ClaimFact> facts, CancellationToken cancellationToken)
+        Guid id, List<ClaimFact> documentFacts, CancellationToken cancellationToken)
     {
+        // A kimlik no in a free-text fact never leaves for the model, and so never reaches a stored sentence.
+        var facts = documentFacts
+            .Select(f => f with
+            {
+                Value = SensitiveText.MaskNationalIds(f.Value), NormalizedValue = SensitiveText.MaskNationalIds(f.NormalizedValue)
+            })
+            .ToList();
         if (facts.Count == 0)
         {
             return (ClaimNarrative.ToStatements(ClaimNarrative.Fallback(facts), facts), NoModel, NoModel, Warnings.NoFacts);

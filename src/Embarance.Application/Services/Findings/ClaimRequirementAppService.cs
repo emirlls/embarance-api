@@ -2,9 +2,11 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Embarance.Dtos.Findings;
+using Embarance.Etos;
 using Embarance.Findings;
 using Embarance.Permissions.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Volo.Abp.EventBus.Distributed;
 using Volo.Abp.MultiTenancy;
 
 namespace Embarance.Services.Findings;
@@ -13,12 +15,10 @@ namespace Embarance.Services.Findings;
 public class ClaimRequirementAppService : EmbaranceAppService, IClaimRequirementAppService
 {
     private readonly ClaimRequirementManager _requirementManager;
-    private readonly ClaimAnalysisManager _analysisManager;
 
-    public ClaimRequirementAppService(ClaimRequirementManager requirementManager, ClaimAnalysisManager analysisManager)
+    public ClaimRequirementAppService(ClaimRequirementManager requirementManager)
     {
         _requirementManager = requirementManager;
-        _analysisManager = analysisManager;
     }
 
     public async Task<ClaimRequirementSetDto> GetAsync(CancellationToken cancellationToken = default)
@@ -33,7 +33,8 @@ public class ClaimRequirementAppService : EmbaranceAppService, IClaimRequirement
     {
         var set = await _requirementManager.ReplaceAsync(CurrentTenant.GetId(),
             input.Documents.Select(d => new DocumentRequirement(d.Category, d.RequiredFields)).ToList(), cancellationToken);
-        await _analysisManager.RequestOpenClaimsAsync(CurrentTenant.GetId(), cancellationToken);
+        await LazyServiceProvider.LazyGetRequiredService<IDistributedEventBus>()
+            .PublishAsync(new ClaimRequirementsChangedEto { TenantId = CurrentTenant.GetId() });
         return ToDto(set, isDefault: false);
     }
 

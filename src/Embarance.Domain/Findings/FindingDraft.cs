@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
+using Embarance.Constants;
 using Embarance.Enums;
 
 namespace Embarance.Findings;
@@ -17,7 +20,18 @@ public sealed record FindingDraft(
     string Subject,
     IReadOnlyList<FindingEvidence> Evidence)
 {
-    public string Fingerprint => $"{RuleCode}|{FieldKey}|{Category}|{Subject}";
+    /// <summary>Within <see cref="FindingConstants.FingerprintMaxLength"/>: a long subject is replaced by its hash.</summary>
+    public string Fingerprint
+    {
+        get
+        {
+            var key = $"{RuleCode}|{FieldKey}|{Category}|";
+            var full = key + Subject;
+            return full.Length <= FindingConstants.FingerprintMaxLength
+                ? full
+                : key + "#" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Subject)));
+        }
+    }
 }
 
 /// <summary>

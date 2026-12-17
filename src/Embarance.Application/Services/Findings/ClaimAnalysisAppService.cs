@@ -27,7 +27,6 @@ public class ClaimAnalysisAppService : EmbaranceAppService, IClaimAnalysisAppSer
     private readonly IClaimAnalysisRepository _analysisRepository;
     private readonly IClaimFindingRepository _findingRepository;
     private readonly IClaimFileRepository _claimRepository;
-    private readonly ClaimAnalysisManager _analysisManager;
     private readonly ClaimAnalysisInputLoader _inputLoader;
 
     public ClaimAnalysisAppService(
@@ -35,14 +34,12 @@ public class ClaimAnalysisAppService : EmbaranceAppService, IClaimAnalysisAppSer
         IClaimAnalysisRepository analysisRepository,
         IClaimFindingRepository findingRepository,
         IClaimFileRepository claimRepository,
-        ClaimAnalysisManager analysisManager,
         ClaimAnalysisInputLoader inputLoader)
     {
         _accessGuard = accessGuard;
         _analysisRepository = analysisRepository;
         _findingRepository = findingRepository;
         _claimRepository = claimRepository;
-        _analysisManager = analysisManager;
         _inputLoader = inputLoader;
     }
 
@@ -55,8 +52,8 @@ public class ClaimAnalysisAppService : EmbaranceAppService, IClaimAnalysisAppSer
     public async Task<ClaimAnalysisDto> AnalyzeAsync(Guid claimId, CancellationToken cancellationToken = default)
     {
         var claim = await _accessGuard.GetClaimAsync(claimId, cancellationToken);
-        await _analysisManager.RequestAsync(claim.TenantId!.Value, claim.Id, cancellationToken);
-        await CurrentUnitOfWork!.SaveChangesAsync(cancellationToken);
+        // Through the outbox, like every other change: a clash with a running analysis is retried, not the user's error.
+        await PublishClaimChangedAsync(claim.TenantId!.Value, claim.Id);
         return await ToDtoAsync(claim, cancellationToken);
     }
 
@@ -117,7 +114,10 @@ public class ClaimAnalysisAppService : EmbaranceAppService, IClaimAnalysisAppSer
             CompletedAt = analysis?.CompletedAt,
             LastErrorCode = analysis?.LastErrorCode,
             IncidentSummary = analysis?.Summary
-                .Select(s => new SummaryStatementDto { Text = s.Text, Sources = s.Sources.ToDtos(canViewSensitiveData) })
+                .Select(s => new SummaryStatementDto
+                {
+                    Text = Visible(s.Text, canViewSensitiveData), Sources = s.Sources.ToDtos(canViewSensitiveData)
+                })
                 .ToList() ?? [],
             SummaryModel = analysis?.SummaryModel,
             SummaryPromptVersion = analysis?.SummaryPromptVersion,
@@ -132,8 +132,8 @@ public class ClaimAnalysisAppService : EmbaranceAppService, IClaimAnalysisAppSer
             KeyFacts = ClaimFacts.From(input).Select(f => new KeyFactDto
             {
                 Key = f.Key,
-                Value = f.Value,
-                NormalizedValue = f.NormalizedValue,
+                Value = Visible(f.Value, canViewSensitiveData),
+                NormalizedValue = Visible(f.NormalizedValue, canViewSensitiveData),
                 Sources = f.Evidence.ToDtos(canViewSensitiveData)
             }).ToList(),
             MissingItems = findings.Where(f => f.Kind != FindingKind.Inconsistency).ToList(),
@@ -164,6 +164,9 @@ public class ClaimAnalysisAppService : EmbaranceAppService, IClaimAnalysisAppSer
             }).ToList()
         }).ToList();
     }
+
+    private static string Visible(string value, bool canViewSensitiveData)
+        => canViewSensitiveData ? value : SensitiveText.MaskNationalIds(value);
 
     private Task<bool> CanViewSensitiveDataAsync() => AuthorizationService.IsGrantedAsync(DocumentPermissions.ViewSensitiveData);
 }

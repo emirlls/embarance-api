@@ -62,6 +62,7 @@ public class EmbaranceApplicationTestModule : AbpModule
             provider.GetRequiredService<FakeDocumentAnalyzer>()));
         context.Services.Replace(ServiceDescriptor.Singleton<IClaimSummarizer>(provider =>
             provider.GetRequiredService<FakeClaimSummarizer>()));
+        context.Services.Replace(ServiceDescriptor.Transient<ClaimAnalysisInputLoader, FaultyClaimAnalysisInputLoader>());
         context.Services.Replace(ServiceDescriptor.Singleton<IClock>(provider => provider.GetRequiredService<TestClock>()));
         context.Services.Replace(ServiceDescriptor.Singleton<IDynamicPermissionDefinitionStore, NullDynamicPermissionDefinitionStore>());
         context.Services.Replace(ServiceDescriptor.Transient<IPermissionChecker, RolePermissionChecker>());

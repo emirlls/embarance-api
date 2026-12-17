@@ -35,6 +35,18 @@ public class ClaimFindingTests
     }
 
     [Fact]
+    public void A_very_long_difference_keeps_one_stored_finding()
+    {
+        var reconciler = new ClaimFindingReconciler();
+        var claimId = Guid.NewGuid();
+        var draft = Draft(new string('A', 3000));
+        draft.Fingerprint.Length.ShouldBeLessThanOrEqualTo(FindingConstants.FingerprintMaxLength);
+
+        var first = reconciler.Reconcile(Guid.NewGuid(), claimId, [], [draft], Guid.NewGuid, Now);
+        reconciler.Reconcile(Guid.NewGuid(), claimId, first, [Draft(new string('A', 3000))], Guid.NewGuid, Now).Count.ShouldBe(1);
+    }
+
+    [Fact]
     public void A_dismissal_needs_a_reason_and_a_retired_finding_cannot_be_reviewed()
     {
         var finding = new ClaimFindingReconciler().Reconcile(Guid.NewGuid(), Guid.NewGuid(), [], [Draft()], Guid.NewGuid, Now).Single();

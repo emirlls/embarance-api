@@ -16,12 +16,15 @@ public static class ClaimNarrative
 {
     public const string NotVerified = "belgelerde doğrulanamadı";
 
-    /// <summary>Word beginnings of a decision or an accusation; a summary describes, people decide.</summary>
-    private static readonly string[] DecisionWords =
-    [
-        "kusur", "ödeme", "ödenm", "ödenec", "tazminat", "redded", "ret", "kabul", "onayla", "sahte", "dolandır",
-        "suistimal", "hile", "usulsüz", "sorumlu", "fraud"
-    ];
+    /// <summary>
+    /// Word beginnings of a decision, a judgement or an accusation; a summary describes, people decide. Folded like the
+    /// text (ı → i), so they match whatever the casing.
+    /// </summary>
+    private static readonly string[] DecisionWords = new[]
+    {
+        "kusur", "hatalı", "ödeme", "ödenm", "ödenec", "ödenir", "öder", "tazmin", "red", "ret", "kabul", "onayla",
+        "karşılan", "teminat dışı", "sahte", "dolandır", "suistimal", "hile", "usulsüz", "sorumlu", "şüphe", "suç", "fraud"
+    }.Select(TextFold.Fold).ToArray();
 
     private static readonly (string Key, string Label)[] FallbackFacts =
     [
@@ -29,6 +32,12 @@ public static class ClaimNarrative
         (FieldKeys.IncidentLocation, "Olay yeri"),
         (FieldKeys.PlateNumber, "Araç plakası")
     ];
+
+    /// <summary>Capitalized words that are no names: a date written out ("14 Kasım 2026") uses them.</summary>
+    private static readonly string[] MonthNames = new[]
+    {
+        "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"
+    }.Select(TextFold.Fold).ToArray();
 
     private static readonly Regex Digits = new(@"\d+", RegexOptions.Compiled);
 
@@ -50,7 +59,7 @@ public static class ClaimNarrative
             }
 
             var sources = cited.SelectMany(id => new[] { byId[id].Value, byId[id].NormalizedValue }).ToList();
-            if (Digits.Matches(text).All(number => sources.Any(source => source.Contains(number.Value, StringComparison.Ordinal))))
+            if (NumbersAreCited(text, sources) && NamesAreCited(text, sources))
             {
                 kept.Add(new SummarySentence(text, cited));
             }
@@ -82,5 +91,29 @@ public static class ClaimNarrative
     }
 
     private static bool Decides(string text)
-        => TextFold.Fold(text).Split(' ').Any(word => DecisionWords.Any(d => word.StartsWith(d, StringComparison.Ordinal)));
+    {
+        var folded = $" {TextFold.Fold(text)} ";
+        return DecisionWords.Any(d => folded.Contains($" {d}", StringComparison.Ordinal));
+    }
+
+    /// <summary>Every number is a whole number of a cited fact ("3" is not in plate "34 ABC 123").</summary>
+    private static bool NumbersAreCited(string text, List<string> sources)
+    {
+        var numbers = sources.SelectMany(s => Digits.Matches(s).Select(m => m.Value)).ToHashSet();
+        return Digits.Matches(text).All(number => numbers.Contains(number.Value));
+    }
+
+    /// <summary>
+    /// Every name (a capitalized word after the first: a place, a make, plate letters) comes from a cited fact, so the
+    /// model cannot move the incident to a city no document names. A Turkish suffix after an apostrophe is ignored.
+    /// </summary>
+    private static bool NamesAreCited(string text, List<string> sources)
+    {
+        var words = sources.SelectMany(s => TextFold.Fold(s).Split(' ')).Concat(MonthNames).ToHashSet();
+        return text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+            .Skip(1)
+            .Select(token => token.Split('\'', '’')[0])
+            .Where(token => token.Length > 0 && char.IsUpper(token[0]))
+            .All(token => TextFold.Fold(token).Split(' ').All(words.Contains));
+    }
 }

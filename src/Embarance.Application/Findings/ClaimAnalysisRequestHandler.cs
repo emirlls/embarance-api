@@ -16,6 +16,7 @@ public class ClaimAnalysisRequestHandler :
     IDistributedEventHandler<DocumentAnalyzedEto>,
     IDistributedEventHandler<DocumentProcessingFailedEto>,
     IDistributedEventHandler<ClaimChangedEto>,
+    IDistributedEventHandler<ClaimRequirementsChangedEto>,
     ITransientDependency
 {
     private readonly ClaimAnalysisManager _analysisManager;
@@ -35,6 +36,15 @@ public class ClaimAnalysisRequestHandler :
 
     [UnitOfWork]
     public virtual Task HandleEventAsync(ClaimChangedEto eventData) => RequestAsync(eventData.TenantId, eventData.ClaimFileId);
+
+    [UnitOfWork]
+    public virtual async Task HandleEventAsync(ClaimRequirementsChangedEto eventData)
+    {
+        using (_currentTenant.Change(eventData.TenantId))
+        {
+            await _analysisManager.RequestOpenClaimsAsync(eventData.TenantId);
+        }
+    }
 
     private async Task RequestAsync(Guid tenantId, Guid claimFileId)
     {

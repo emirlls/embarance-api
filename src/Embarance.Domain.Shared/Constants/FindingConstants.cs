@@ -20,6 +20,11 @@ public static class FindingConstants
     /// <summary>How long a running analysis belongs to its worker: longer than the summary call may take.</summary>
     public static readonly TimeSpan AnalysisLease = TimeSpan.FromMinutes(15);
 
+    /// <summary>
+    /// Dates on the claim record are stored in UTC; documents state local dates. Turkey has kept UTC+3 all year since 2016.
+    /// </summary>
+    public static readonly TimeSpan ClaimTimeZoneOffset = TimeSpan.FromHours(3);
+
     public const int SummarySentenceMaxLength = 400;
     public const int MaxSummarySentences = 6;
     public const int SummaryWarningMaxLength = 64;

@@ -95,6 +95,22 @@ public class ClaimRulesTests
     }
 
     [Fact]
+    public void A_damage_photo_without_text_is_no_unreadable_document()
+    {
+        var scenario = Complete();
+        scenario.AddWithAnalysis(DocumentCategory.DamagePhoto, "", ocrConfidence: 0);
+
+        Evaluate(scenario).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void A_policy_number_written_with_other_separators_and_a_local_midnight_date_are_the_same()
+    {
+        Evaluate(Complete(new ClaimDetails(PolicyNumber: "KSK 2026 00123",
+            IncidentDate: new DateTime(2026, 11, 13, 21, 0, 0, DateTimeKind.Utc)))).ShouldBeEmpty();
+    }
+
+    [Fact]
     public void Different_plates_are_a_high_severity_difference_with_their_sources()
     {
         var scenario = Complete(new ClaimDetails(PlateNumber: "34 ABC 123"));

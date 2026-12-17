@@ -247,6 +247,49 @@ public class ClaimAnalysisFlowTests : EmbaranceApplicationTestBase
     }
 
     [Fact]
+    public async Task Key_facts_and_the_summary_hide_national_ids_and_the_model_never_sees_one()
+    {
+        var claim = await CreateClaimAsync();
+        await AddDocumentAsync(claim.Id, DocumentCategory.AccidentReport, Accident[0],
+            Field(FieldKeys.IncidentDescription, $"Sürücü TC {NationalId} arkadan çarpıldı", $"Anlatım: Sürücü TC {NationalId} arkadan çarpıldı"));
+        Summarizer.Returns(new SummarySentence("Sürücü TC *******0146 arkadan çarpıldı.", ["f2"]));
+        await AnalyzeClaimsAsync();
+
+        Summarizer.Calls.Single().ShouldAllBe(f => !f.Value.Contains(NationalId) && !f.NormalizedValue.Contains(NationalId));
+        var hidden = await AsAsync(TestUsers.Operator, () => AnalysisAppService.GetAsync(claim.Id));
+        hidden.KeyFacts.Single(f => f.Key == FieldKeys.IncidentDescription).Value.ShouldBe("Sürücü TC *******0146 arkadan çarpıldı");
+        hidden.IncidentSummary.ShouldHaveSingleItem().Text.ShouldNotContain(NationalId);
+        var shown = await AsAsync(TestUsers.Manager, () => AnalysisAppService.GetAsync(claim.Id));
+        shown.KeyFacts.Single(f => f.Key == FieldKeys.IncidentDescription).Value.ShouldContain(NationalId);
+    }
+
+    [Fact]
+    public async Task An_analysis_that_keeps_failing_gives_up_and_does_not_hold_up_the_others()
+    {
+        var broken = await CreateClaimAsync();
+        GetRequiredService<ClaimAnalysisFaults>().FailingClaims[broken.Id] = true;
+        var other = await CreateClaimAsync();
+
+        for (var tick = 0; tick < FindingConstants.MaxAnalysisAttempts + 2; tick++)
+        {
+            Clock.Offset += TimeSpan.FromMinutes(10);
+            await ClaimRunner.RunDueAsync();
+        }
+
+        var analyses = await WithUnitOfWorkAsync(async () =>
+        {
+            using (LoginAs(TestUsers.Manager))
+            {
+                var repository = GetRequiredService<IClaimAnalysisRepository>();
+                return (await repository.FindByClaimAsync(broken.Id), await repository.FindByClaimAsync(other.Id));
+            }
+        });
+        (analyses.Item1!.Status, analyses.Item1.AttemptCount, analyses.Item1.LastErrorCode)
+            .ShouldBe((ClaimAnalysisStatus.Failed, FindingConstants.MaxAnalysisAttempts, ProcessingConstants.ErrorCodes.Unexpected));
+        analyses.Item2!.Status.ShouldBe(ClaimAnalysisStatus.Completed);
+    }
+
+    [Fact]
     public async Task Another_tenant_cannot_see_the_analysis()
     {
         var claim = await CreateClaimAsync();

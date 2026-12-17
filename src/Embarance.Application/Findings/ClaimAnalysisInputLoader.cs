@@ -25,7 +25,7 @@ public class ClaimAnalysisInputLoader : ITransientDependency
         _requirementManager = requirementManager;
     }
 
-    public async Task<ClaimAnalysisInput> LoadAsync(ClaimFile claim, CancellationToken cancellationToken = default)
+    public virtual async Task<ClaimAnalysisInput> LoadAsync(ClaimFile claim, CancellationToken cancellationToken = default)
     {
         var documents = await _documentRepository.GetListByClaimAsync(claim.Id, cancellationToken);
         var versionIds = documents.Where(d => d.CurrentVersion is not null).Select(d => d.CurrentVersion!.Id).ToList();

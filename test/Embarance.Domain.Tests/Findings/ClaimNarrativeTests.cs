@@ -47,6 +47,9 @@ public class ClaimNarrativeTests
     [InlineData("Sürücü kusurludur ve hasar ödenmelidir.", false)]   // a decision
     [InlineData("Kaza 14.11.2026 tarihinde oldu.", true)]
     [InlineData("F1: 14.11.2026, F2: Kadıköy Moda Caddesi.", false)] // fact ids are no summary
+    [InlineData("Kaza 14.11.2026 tarihinde Ankara'da oldu.", false)]  // a place no cited fact names
+    [InlineData("Dolandırıcılık şüphesi bulunan kaza 14.11.2026 tarihinde oldu.", false)]
+    [InlineData("Sigorta şirketi 14.11.2026 tarihli talebi reddetti.", false)]
     public void A_sentence_stands_only_on_its_cited_facts_and_decides_nothing(string text, bool kept)
     {
         var facts = ClaimFacts.From(Scenario().Input);
@@ -54,6 +57,15 @@ public class ClaimNarrativeTests
         var sentences = ClaimNarrative.Validate([new SummarySentence(text, ["f1", "f2"])], facts);
 
         sentences.Count.ShouldBe(kept ? 1 : 0);
+    }
+
+    [Fact]
+    public void A_number_must_be_a_whole_number_of_a_cited_fact()
+    {
+        var facts = ClaimFacts.From(Scenario().Input);
+
+        ClaimNarrative.Validate([new SummarySentence("Araç 3 kez takla attı.", ["f3"])], facts).ShouldBeEmpty();
+        ClaimNarrative.Validate([new SummarySentence("Olaydaki aracın plakası 34 ABC 123'tür.", ["f3"])], facts).Count.ShouldBe(1);
     }
 
     [Fact]
