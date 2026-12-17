@@ -19,14 +19,15 @@ public class RequestProtectionTests
     private const string ClientHeader = "X-Test-Client";
 
     /// <summary>A bare host with the API's request protection; the test header stands in for the client address.</summary>
-    private static async Task<HttpClient> StartAsync(int tokenPermits = 2, int uploadPermits = 2)
+    private static async Task<HttpClient> StartAsync(int tokenPermits = 2, int uploadPermits = 2, int signUpPermits = 2)
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
         builder.Configuration.AddInMemoryCollection(new System.Collections.Generic.Dictionary<string, string?>
         {
             ["RequestLimits:TokenPermitsPerMinute"] = tokenPermits.ToString(),
-            ["RequestLimits:UploadPermitsPerMinute"] = uploadPermits.ToString()
+            ["RequestLimits:UploadPermitsPerMinute"] = uploadPermits.ToString(),
+            ["RequestLimits:SignUpPermitsPerMinute"] = signUpPermits.ToString()
         });
         builder.Services.AddEmbaranceRequestProtection(builder.Configuration);
 
@@ -90,6 +91,16 @@ public class RequestProtectionTests
     }
 
     [Fact]
+    public async Task Organization_sign_ups_beyond_the_limit_are_refused()
+    {
+        var client = await StartAsync(tokenPermits: 5, signUpPermits: 1);
+
+        (await PostAsync(client, "/api/app/organization-sign-up")).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await PostAsync(client, "/api/app/organization-sign-up")).StatusCode.ShouldBe(HttpStatusCode.TooManyRequests);
+        (await PostAsync(client, "/connect/token")).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task Other_requests_are_not_limited()
     {
         var client = await StartAsync(tokenPermits: 1, uploadPermits: 1);
@@ -99,6 +110,7 @@ public class RequestProtectionTests
         {
             (await PostAsync(client, $"/api/app/documents/{documentId}/reprocess")).StatusCode.ShouldBe(HttpStatusCode.OK);
             (await client.GetAsync($"/api/app/claims/{Guid.NewGuid()}/documents")).StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await client.GetAsync("/api/app/organization-sign-up/status")).StatusCode.ShouldBe(HttpStatusCode.OK);
         }
     }
 

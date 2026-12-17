@@ -53,6 +53,10 @@
     "Embarance:Task:NotOpen": "Tamamlanmış veya iptal edilmiş görev değiştirilemez.",
     "Permission:Embarance.Claims.AddNotes": "Not ekleme",
     "Permission:Embarance.Claims.ManageTasks": "Görevleri yönetme",
-    "Permission:Embarance.Documents.ReviewFields": "Çıkarılan alanları inceleme"
+    "Permission:Embarance.Documents.ReviewFields": "Çıkarılan alanları inceleme",
+    "Embarance:SignUp:Disabled": "Yeni organizasyon kaydı şu anda kapalı. Organizasyonunuzu platform yöneticisi açabilir.",
+    "Embarance:SignUp:OrganizationCodeTaken": "Bu organizasyon kodu kullanılıyor. Başka bir kod seçin.",
+    "Permission:Embarance.Platform": "Platform",
+    "Permission:Embarance.Platform.Settings": "Platform ayarlarını yönetme"
   }
 }

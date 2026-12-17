@@ -20,6 +20,9 @@ public class RequestLimitOptions
 
     /// <summary>New documents and new versions: each one costs disk, OCR and model time.</summary>
     public int UploadPermitsPerMinute { get; set; } = 30;
+
+    /// <summary>Opening organizations: each one is a tenant with its roles and administrator.</summary>
+    public int SignUpPermitsPerMinute { get; set; } = 5;
 }
 
 /// <summary>
@@ -31,6 +34,7 @@ public static partial class RequestProtection
 {
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(1);
     private const string ApiReferencePath = "/swagger";
+    private const string SignUpPath = "/api/app/organization-sign-up";
 
     public static IServiceCollection AddEmbaranceRequestProtection(this IServiceCollection services, IConfiguration configuration)
     {
@@ -48,6 +52,7 @@ public static partial class RequestProtection
             {
                 LimitedRequest.Token => FixedWindow($"token:{ClientOf(context)}", limits.TokenPermitsPerMinute),
                 LimitedRequest.Upload => FixedWindow($"upload:{ClientOf(context)}", limits.UploadPermitsPerMinute),
+                LimitedRequest.SignUp => FixedWindow($"sign-up:{ClientOf(context)}", limits.SignUpPermitsPerMinute),
                 _ => RateLimitPartition.GetNoLimiter(string.Empty)
             });
         });
@@ -90,7 +95,8 @@ public static partial class RequestProtection
     {
         None,
         Token,
-        Upload
+        Upload,
+        SignUp
     }
 
     private static LimitedRequest LimitOf(HttpRequest request)
@@ -104,6 +110,11 @@ public static partial class RequestProtection
         if (path.Equals("/connect/token", StringComparison.OrdinalIgnoreCase))
         {
             return LimitedRequest.Token;
+        }
+
+        if (path.TrimEnd('/').Equals(SignUpPath, StringComparison.OrdinalIgnoreCase))
+        {
+            return LimitedRequest.SignUp;
         }
 
         return UploadPath().IsMatch(path) ? LimitedRequest.Upload : LimitedRequest.None;

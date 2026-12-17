@@ -26,6 +26,10 @@ public static class EmbaranceHttpStatusCodes
         [ExceptionCodes.ClaimTask.NotFound] = HttpStatusCode.NotFound,
         [ExceptionCodes.Note.NotAuthor] = HttpStatusCode.Forbidden,
 
+        // Opening an organization: closed by the platform, or the code is someone else's.
+        [ExceptionCodes.SignUp.Disabled] = HttpStatusCode.Forbidden,
+        [ExceptionCodes.SignUp.OrganizationCodeTaken] = HttpStatusCode.Conflict,
+
         // Valid requests that conflict with the current state.
         [ExceptionCodes.Claim.InvalidStatusTransition] = HttpStatusCode.Conflict,
         [ExceptionCodes.Claim.Closed] = HttpStatusCode.Conflict,

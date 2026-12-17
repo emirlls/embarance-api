@@ -16,10 +16,19 @@ public class HttpApiContractTests
 {
     private static readonly Assembly HttpApiAssembly = typeof(EmbaranceHttpApiModule).Assembly;
 
+    /// <summary>
+    /// The only endpoints a visitor may call without signing in: opening an organization and asking whether that is
+    /// allowed. Adding to this list is a security decision.
+    /// </summary>
+    private static readonly string[] PublicControllers = ["OrganizationSignUpController"];
+    private static readonly string[] PublicServices = ["OrganizationSignUpAppService"];
+
     [Fact]
     public void Every_controller_action_requires_a_permission()
     {
-        var controllers = HttpApiAssembly.GetTypes().Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract).ToList();
+        var controllers = HttpApiAssembly.GetTypes()
+            .Where(t => typeof(ControllerBase).IsAssignableFrom(t) && !t.IsAbstract && !PublicControllers.Contains(t.Name))
+            .ToList();
         controllers.ShouldNotBeEmpty();
 
         var unprotected = controllers
@@ -39,13 +48,29 @@ public class HttpApiContractTests
     {
         // The service is the last gate: a controller added later, or a call from a consumer, still meets the check.
         var services = typeof(EmbaranceApplicationModule).Assembly.GetTypes()
-            .Where(t => t.IsClass && !t.IsAbstract && typeof(IApplicationService).IsAssignableFrom(t))
+            .Where(t => t.IsClass && !t.IsAbstract && typeof(IApplicationService).IsAssignableFrom(t) && !PublicServices.Contains(t.Name))
             .ToList();
         services.ShouldNotBeEmpty();
 
         services.Where(t => t.GetCustomAttribute<AuthorizeAttribute>()?.Policy is null)
             .Select(t => t.Name)
             .ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void The_public_endpoints_exist_and_allow_anonymous_callers()
+    {
+        HttpApiAssembly.GetTypes().Single(t => t.Name == PublicControllers[0])
+            .GetCustomAttribute<AllowAnonymousAttribute>().ShouldNotBeNull();
+        typeof(EmbaranceApplicationModule).Assembly.GetTypes().Single(t => t.Name == PublicServices[0])
+            .GetCustomAttribute<AllowAnonymousAttribute>().ShouldNotBeNull();
+    }
+
+    [Fact]
+    public void A_closed_sign_up_is_forbidden_and_a_taken_code_is_a_conflict()
+    {
+        EmbaranceHttpStatusCodes.All[ExceptionCodes.SignUp.Disabled].ShouldBe(HttpStatusCode.Forbidden);
+        EmbaranceHttpStatusCodes.All[ExceptionCodes.SignUp.OrganizationCodeTaken].ShouldBe(HttpStatusCode.Conflict);
     }
 
     [Fact]

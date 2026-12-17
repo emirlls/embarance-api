@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Security.Claims;
 using System.Threading.Tasks;
+using Embarance.Permissions.Platform;
 using Embarance.Permissions.Roles;
 using Embarance.Security;
 using Volo.Abp.Authorization.Permissions;
@@ -41,7 +42,12 @@ public class RolePermissionChecker : IPermissionChecker
     private static bool IsGranted(ClaimsPrincipal? principal, string name)
     {
         var userId = principal?.FindFirst(AbpClaimTypes.UserId)?.Value;
+        if (string.Equals(TestUsers.PlatformAdmin.Id.ToString(), userId, StringComparison.OrdinalIgnoreCase))
+        {
+            return name == PlatformPermissions.Settings;
+        }
+
         var user = TestUsers.All.FirstOrDefault(u => string.Equals(u.Id.ToString(), userId, StringComparison.OrdinalIgnoreCase));
-        return user is not null && RolePermissionPresets.GetPermissions(user.Role).Contains(name);
+        return user?.Role is { } role && RolePermissionPresets.GetPermissions(role).Contains(name);
     }
 }
