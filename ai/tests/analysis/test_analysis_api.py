@@ -28,6 +28,14 @@ def test_a_slow_model_is_504_and_a_bad_request_is_422():
         assert c.post("/v1/documents/analyze", json={"pages": []}).status_code == 422
 
 
+def test_the_model_client_is_closed_on_shutdown():
+    model = FakeModel()
+    with client(model):
+        pass
+
+    assert model.closed
+
+
 def test_too_much_text_is_413():
     with client(FakeModel()) as c:
         response = c.post("/v1/documents/analyze", json=request(*[page(n, "x" * 10_000) for n in range(1, 40)]))

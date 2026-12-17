@@ -50,7 +50,10 @@ public class DocumentProcessingManager : DomainService
             NewJob(tenantId, claimDocumentId, documentVersionId, ProcessingStage.TextExtraction), cancellationToken: cancellationToken);
     }
 
-    /// <summary>Runs both steps for the current version again, unless a job for the document is still open.</summary>
+    /// <summary>
+    /// Processes the current version again, unless a job for the document is still open. When only the analysis
+    /// failed, the stored text is analyzed again without reading the file; otherwise both steps run.
+    /// </summary>
     public async Task<DocumentProcessingJob> ReprocessAsync(ClaimDocument document, CancellationToken cancellationToken = default)
     {
         if (await _jobRepository.FindActiveByDocumentAsync(document.Id, cancellationToken) is not null)
@@ -58,9 +61,30 @@ public class DocumentProcessingManager : DomainService
             throw new BusinessException(ExceptionCodes.Document.ProcessingInProgress);
         }
 
+        var versionId = document.CurrentVersion!.Id;
+        var latest = (await _jobRepository.GetLatestByDocumentsAsync([document.Id], cancellationToken)).GetValueOrDefault(document.Id);
+        var analysisOnly = latest is { Stage: ProcessingStage.Analysis, Status: ProcessingJobStatus.Failed }
+                           && latest.DocumentVersionId == versionId
+                           && await _pageRepository.AnyForVersionAsync(versionId, cancellationToken);
+
         document.QueueForReprocessing();
-        var job = NewJob(document.TenantId!.Value, document.Id, document.CurrentVersion!.Id, ProcessingStage.TextExtraction);
+        var job = NewJob(document.TenantId!.Value, document.Id, versionId,
+            analysisOnly ? ProcessingStage.Analysis : ProcessingStage.TextExtraction);
         return await _jobRepository.InsertAsync(job, cancellationToken: cancellationToken);
+    }
+
+    /// <summary>Opens the analysis job of a version whose text is stored; a version that has one gets no second.</summary>
+    public async Task<bool> QueueAnalysisAsync(Guid tenantId, Guid claimDocumentId, Guid documentVersionId,
+        CancellationToken cancellationToken = default)
+    {
+        if (await _jobRepository.AnyForVersionAsync(documentVersionId, ProcessingStage.Analysis, cancellationToken))
+        {
+            return false;
+        }
+
+        await _jobRepository.InsertAsync(NewJob(tenantId, claimDocumentId, documentVersionId, ProcessingStage.Analysis),
+            cancellationToken: cancellationToken);
+        return true;
     }
 
     /// <summary>Replaces the version's pages with the extraction result, finishes the job and queues the analysis.</summary>
@@ -79,6 +103,7 @@ public class DocumentProcessingManager : DomainService
             return;
         }
 
+        // A reprocessed version analyzes its new text even though it was analyzed before.
         await _jobRepository.InsertAsync(NewJob(job.TenantId!.Value, document.Id, job.DocumentVersionId, ProcessingStage.Analysis),
             cancellationToken: cancellationToken);
         await _distributedEventBus.PublishAsync(new DocumentTextExtractedEto

@@ -57,6 +57,28 @@ def test_an_english_format_amount_is_not_cut_short():
     assert found.get("InvoiceAmount") is None or found["InvoiceAmount"].value != "1"
 
 
+def test_a_claim_file_number_is_not_a_report_number_and_a_bare_time_is_not_the_incident_time():
+    found = find_by_rules(fields(("ReportNumber", "Identifier"), ("IncidentTime", "Time")),
+                          pages("Hasar Dosya No: HD-2026/77\nMesai saat 09:00"))
+
+    assert "ReportNumber" not in found
+    assert "IncidentTime" not in found
+
+
+def test_a_label_without_a_value_gives_nothing():
+    found = find_by_rules(fields(("PolicyNumber", "Identifier"),), pages("Poliçe No: Yok"))
+
+    assert "PolicyNumber" not in found
+
+
+def test_the_source_of_a_long_line_ends_at_a_word():
+    long_line = "Araç plakası: 34 ABC 123 " + "kelime " * 80
+    plate = find_by_rules(fields(("PlateNumber", "PlateNumber"),), pages(long_line))["PlateNumber"]
+
+    assert len(plate.source_text) <= 300
+    assert long_line.startswith(plate.source_text) and long_line[len(plate.source_text)] == " "
+
+
 def test_an_unlabelled_date_is_not_guessed():
     found = find_by_rules(fields(("IncidentDate", "Date"),), pages("Belge 01.02.2026 tarihinde düzenlendi."))
 

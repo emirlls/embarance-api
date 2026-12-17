@@ -50,12 +50,20 @@ public class ExtractedField : Entity<Guid>, IMultiTenant
         Confidence = Math.Clamp(field.Confidence, 0, 1);
         PageNumber = field.PageNumber;
         SourceText = Truncate(field.SourceText.Trim(), ProcessingConstants.SourceTextMaxLength);
-        BoundingBox = field.BoundingBox;
+        BoundingBox = field.BoundingBox is { } box ? OnPage(box) : null;
         Method = field.Method;
         ReviewReason = !sourceFound ? FieldReviewReason.SourceNotFound
             : NormalizedValue is null ? FieldReviewReason.InvalidValue
             : Confidence < ProcessingConstants.FieldReviewThreshold ? FieldReviewReason.LowConfidence
             : FieldReviewReason.None;
+    }
+
+    /// <summary>Keeps a box inside its page (0..1), whatever the service sent.</summary>
+    private static FieldBox OnPage(FieldBox box)
+    {
+        var x = Math.Clamp(box.X, 0, 1);
+        var y = Math.Clamp(box.Y, 0, 1);
+        return new FieldBox(x, y, Math.Clamp(box.Width, 0, 1 - x), Math.Clamp(box.Height, 0, 1 - y));
     }
 
     private static string Truncate(string value, int maxLength) => value.Length <= maxLength ? value : value[..maxLength];

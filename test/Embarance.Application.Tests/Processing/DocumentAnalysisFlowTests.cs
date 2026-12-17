@@ -154,15 +154,17 @@ public class DocumentAnalysisFlowTests : EmbaranceApplicationTestBase
     [Fact]
     public async Task National_ids_in_page_texts_and_source_quotes_are_masked_without_the_permission()
     {
-        const string text = "KİMLİK KARTI\nAdı Soyadı ALİ VELİ T.C. Kimlik No 10000000146";
+        const string text = "KİMLİK KARTI\nAdı Soyadı ALİ VELİ T.C. Kimlik No 10000000146\nEski No: 100 000 001 46";
         var (document, _) = await ProcessAsync(FakeDocumentAnalyzer.Result("IdentityDocument", 0.9,
-            FakeDocumentAnalyzer.Field(FieldKeys.FullName, "ALİ VELİ", "Adı Soyadı ALİ VELİ T.C. Kimlik No 10000000146")), text: text);
+            FakeDocumentAnalyzer.Field(FieldKeys.FullName, "ALİ VELİ T.C. Kimlik No 10000000146", "Adı Soyadı ALİ VELİ T.C. Kimlik No 10000000146")), text: text);
 
         var page = (await AsAsync(TestUsers.Operator, () => DocumentAppService.GetPagesAsync(document.Id, null))).Items.Single();
         page.Text.ShouldNotContain("10000000146");
+        page.Text.ShouldNotContain("100 000 001 46");
         page.Text.ShouldContain("*******0146");
         var name = (await AsAsync(TestUsers.Operator, () => DocumentAppService.GetAnalysisAsync(document.Id, null))).Fields.Single();
-        (name.Value, name.SourceText).ShouldBe(("ALİ VELİ", "Adı Soyadı ALİ VELİ T.C. Kimlik No *******0146"));
+        (name.Value, name.NormalizedValue, name.SourceText).ShouldBe(("ALİ VELİ T.C. Kimlik No *******0146",
+            "ALİ VELİ T.C. Kimlik No *******0146", "Adı Soyadı ALİ VELİ T.C. Kimlik No *******0146"));
 
         (await AsAsync(TestUsers.Manager, () => DocumentAppService.GetPagesAsync(document.Id, null))).Items.Single().Text.ShouldBe(text);
     }
@@ -202,6 +204,95 @@ public class DocumentAnalysisFlowTests : EmbaranceApplicationTestBase
         var failed = await AsAsync(TestUsers.Manager, () => DocumentAppService.GetAsync(broken.Id));
         (failed.Status, failed.Processing!.LastErrorCode).ShouldBe((DocumentStatus.Failed, ProcessingConstants.ErrorCodes.Unexpected));
         (await AsAsync(TestUsers.Manager, () => DocumentAppService.GetAsync(healthy.Id))).Status.ShouldBe(DocumentStatus.Processed);
+    }
+
+    [Fact]
+    public async Task Reprocessing_after_a_failed_analysis_analyzes_again_without_reading_the_file()
+    {
+        var claim = await CreateClaimAsync();
+        var document = await UploadAsync(claim.Id);
+        Analyzer.Throws("ModelBadResponse", isTransient: false);
+        await ProcessAllAsync();
+
+        using (LoginAs(TestUsers.Operator))
+        {
+            (await DocumentAppService.ReprocessAsync(document.Id)).Processing!.Stage.ShouldBe(ProcessingStage.Analysis);
+        }
+
+        await ProcessAllAsync();
+        Extractor.Calls.Count.ShouldBe(1);
+        (await AsAsync(TestUsers.Manager, () => DocumentAppService.GetAsync(document.Id))).Status.ShouldBe(DocumentStatus.Processed);
+    }
+
+    [Fact]
+    public async Task A_document_without_text_is_not_sent_for_analysis_and_goes_to_review()
+    {
+        var claim = await CreateClaimAsync();
+        var document = await UploadAsync(claim.Id);
+        Extractor.Returns(FakeDocumentTextExtractor.OnePage("  ", ProcessingConstants.Warnings.NoTextFound));
+
+        await ProcessAllAsync();
+
+        Analyzer.Calls.ShouldBeEmpty();
+        (await AsAsync(TestUsers.Manager, () => DocumentAppService.GetAsync(document.Id))).Status.ShouldBe(DocumentStatus.NeedsReview);
+        (await AsAsync(TestUsers.Manager, () => DocumentAppService.GetAnalysisAsync(document.Id, null))).Category
+            .ShouldBe(DocumentCategory.Unknown);
+    }
+
+    [Fact]
+    public async Task A_very_long_document_is_analyzed_in_part_and_goes_to_review()
+    {
+        var claim = await CreateClaimAsync();
+        var document = await UploadAsync(claim.Id);
+        var longPage = new string('a', 90_000);
+        Extractor.Returns(new DocumentTextExtraction(
+            [.. Enumerable.Range(1, 3).Select(n => new ExtractedPage(n, PageExtractionMethod.TextLayer, longPage, null, []))],
+            [], "fake", "1.0"));
+
+        await ProcessAllAsync();
+
+        Analyzer.Calls.Single().Pages.Sum(p => p.Text.Length).ShouldBeLessThanOrEqualTo(ProcessingConstants.MaxAnalysisCharacters);
+        (await AsAsync(TestUsers.Manager, () => DocumentAppService.GetAsync(document.Id))).Status.ShouldBe(DocumentStatus.NeedsReview);
+    }
+
+    [Fact]
+    public async Task Documents_processed_before_analysis_existed_are_analyzed_once()
+    {
+        var claim = await CreateClaimAsync();
+        var document = await UploadAsync(claim.Id);
+        await Runner.RunDueJobsAsync();
+        using (LoginAs(TestUsers.Manager))
+        {
+            // As before this feature: the text is there, the document is finished and no analysis job exists.
+            await WithUnitOfWorkAsync(async () =>
+            {
+                var jobs = GetRequiredService<IDocumentProcessingJobRepository>();
+                await jobs.DeleteAsync(j => j.Stage == ProcessingStage.Analysis);
+                var documents = GetRequiredService<Embarance.Documents.IClaimDocumentRepository>();
+                var entity = await documents.GetAsync(document.Id);
+                entity.MarkProcessed(entity.CurrentVersion!.Id, needsReview: false);
+            });
+        }
+
+        var backfill = GetRequiredService<AnalysisBackfill>();
+        (await backfill.QueueMissingAsync()).ShouldBe(1);
+        (await backfill.QueueMissingAsync()).ShouldBe(0);
+        await ProcessAllAsync();
+
+        (await AsAsync(TestUsers.Manager, () => DocumentAppService.GetAnalysisAsync(document.Id, null))).Category
+            .ShouldBe(DocumentCategory.AccidentReport);
+    }
+
+    [Fact]
+    public async Task Claim_fields_show_the_category_they_were_read_under()
+    {
+        var (document, claimId) = await ProcessAsync(FakeDocumentAnalyzer.Result("AccidentReport", 0.6,
+            FakeDocumentAnalyzer.Field(FieldKeys.PlateNumber, "34 ABC 123", "Araç plakası: 34 ABC 123")));
+
+        var field = (await AsAsync(TestUsers.Manager, () => DocumentAppService.GetClaimExtractedFieldsAsync(claimId))).Items.Single();
+
+        (field.DocumentCategory, field.AnalysisCategory, field.CategoryNeedsReview)
+            .ShouldBe((DocumentCategory.Unknown, DocumentCategory.AccidentReport, true));
     }
 
     [Fact]

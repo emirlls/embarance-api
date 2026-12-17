@@ -179,6 +179,19 @@ public class DocumentAnalysisTests
     }
 
     [Fact]
+    public void A_box_is_kept_on_its_page()
+    {
+        var (document, versionId) = NewDocument();
+
+        var analysis = Analyze(document, versionId, Result("AccidentReport", 0.9,
+            Field(FieldKeys.PlateNumber, "34 ABC 123", "Araç plakası: 34 ABC 123") with { BoundingBox = new FieldBox(-0.1, 0.95, 1.5, 0.2) }));
+
+        var box = analysis.Fields.Single().BoundingBox!;
+        (box.X, box.Y, box.Width).ShouldBe((0, 0.95, 1));
+        box.Height.ShouldBe(0.05, tolerance: 1e-9);
+    }
+
+    [Fact]
     public void A_sensitive_field_is_marked()
     {
         var (document, versionId) = NewDocument();

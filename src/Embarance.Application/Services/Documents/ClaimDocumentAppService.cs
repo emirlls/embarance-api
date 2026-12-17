@@ -129,7 +129,7 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
             .Where(d => analyses.ContainsKey(d.CurrentVersion!.Id))
             .SelectMany(d => analyses[d.CurrentVersion!.Id].Fields
                 .OrderBy(f => f.PageNumber).ThenBy(f => f.Key)
-                .Select(f => f.ToClaimFieldDto(d, d.CurrentVersion!, canViewSensitiveData)))
+                .Select(f => f.ToClaimFieldDto(analyses[d.CurrentVersion!.Id], d, d.CurrentVersion!, canViewSensitiveData)))
             .ToList());
     }
 

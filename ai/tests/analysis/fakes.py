@@ -15,6 +15,10 @@ class FakeModel:
         self.answers = list(answers)
         self.calls: list[list[dict[str, str]]] = []
         self.ready = ready
+        self.closed = False
+
+    async def close(self) -> None:
+        self.closed = True
 
     async def is_ready(self) -> bool:
         return self.ready

@@ -11,6 +11,7 @@ import asyncio
 import logging
 import re
 import time
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import FastAPI, File, Request, UploadFile
@@ -45,7 +46,15 @@ def create_app(settings: Settings | None = None, engine: OcrEngine | None = None
     analyzer = DocumentAnalyzer(model)
     slots = asyncio.Semaphore(settings.max_parallel_documents)
 
-    app = FastAPI(title="Embarance AI", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None)
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        yield
+        close = getattr(model, "close", None)
+        if close is not None:
+            await close()
+
+    app = FastAPI(title="Embarance AI", version="0.1.0", docs_url=None, redoc_url=None, openapi_url=None,
+                  lifespan=lifespan)
 
     @app.middleware("http")
     async def log_request(request: Request, call_next):

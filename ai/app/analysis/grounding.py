@@ -21,6 +21,16 @@ def fold(text: str) -> str:
     return " ".join(_WORD.findall(text))
 
 
+def clip(text: str) -> str:
+    """At most MAX_SOURCE_LENGTH characters, cut at a word: a cut word would not be found on the page again."""
+    text = text.strip()
+    if len(text) <= MAX_SOURCE_LENGTH:
+        return text
+    cut = text[:MAX_SOURCE_LENGTH]
+    space = cut.rfind(" ")
+    return cut[:space].rstrip() if space > 0 else cut
+
+
 def contains(text: str, part: str) -> bool:
     folded = fold(part)
     if not folded:
@@ -34,7 +44,7 @@ def find_quote(quote: str | None, page_text: str) -> tuple[str, bool] | None:
     if not quote or not quote.strip():
         return None
     if contains(page_text, quote):
-        return quote.strip()[:MAX_SOURCE_LENGTH], True
+        return clip(quote), True
 
     wanted = set(fold(quote).split())
     best, best_overlap = None, 0.0
@@ -46,4 +56,4 @@ def find_quote(quote: str | None, page_text: str) -> tuple[str, bool] | None:
             best, best_overlap = sentence.strip(), overlap
     if best is None or best_overlap < MIN_OVERLAP:
         return None
-    return best[:MAX_SOURCE_LENGTH], False
+    return clip(best), False

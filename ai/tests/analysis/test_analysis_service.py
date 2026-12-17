@@ -101,6 +101,17 @@ async def test_a_document_without_text_is_unknown_without_asking_the_model():
     assert model.calls == []
 
 
+async def test_a_short_ocr_fragment_does_not_give_the_box_and_boxes_stay_on_the_page():
+    blocks = [{"text": "a", "x": 0.9, "y": 0.9, "width": 0.01, "height": 0.01, "confidence": 0.9},
+              {"text": "Araç plakası: 34 ABC 123", "x": -0.02, "y": 0.5, "width": 1.1, "height": 0.03, "confidence": 0.9}]
+    model = FakeModel({"category": "AccidentReport"}, {"fields": []})
+
+    result = await analyze(model, request(page(1, ACCIDENT_TEXT, blocks)))
+
+    box = next(f for f in result.fields if f.key == "PlateNumber").bounding_box
+    assert (box.x, box.y, box.width) == (0.0, 0.5, 1.0)
+
+
 async def test_the_ocr_box_of_the_source_line_is_returned():
     blocks = [{"text": "Araç plakası: 34 ABC 123", "x": 0.1, "y": 0.5, "width": 0.4, "height": 0.03, "confidence": 0.9}]
     model = FakeModel({"category": "AccidentReport"}, {"fields": []})

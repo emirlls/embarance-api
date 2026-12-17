@@ -29,6 +29,27 @@ public class EfCoreDocumentProcessingJobRepository
             .ToListAsync(GetCancellationToken(cancellationToken));
     }
 
+    public async Task<List<DocumentVersionReference>> GetVersionsWithoutAnalysisAsync(int maxCount,
+        CancellationToken cancellationToken = default)
+    {
+        var dbContext = await GetDbContextAsync();
+        var jobs = await GetQueryableAsync();
+        var rows = await (
+                from document in dbContext.ClaimDocuments
+                where document.Status == DocumentStatus.Processed || document.Status == DocumentStatus.NeedsReview
+                join version in dbContext.DocumentVersions
+                    on new { DocumentId = document.Id, Number = document.CurrentVersionNumber }
+                    equals new { DocumentId = version.ClaimDocumentId, Number = version.VersionNumber }
+                where dbContext.DocumentPages.Any(p => p.DocumentVersionId == version.Id)
+                      && !dbContext.DocumentAnalyses.Any(a => a.DocumentVersionId == version.Id)
+                      && !jobs.Any(j => j.DocumentVersionId == version.Id && j.Stage == ProcessingStage.Analysis)
+                orderby document.CreationTime
+                select new { document.TenantId, DocumentId = document.Id, VersionId = version.Id })
+            .Take(maxCount)
+            .ToListAsync(GetCancellationToken(cancellationToken));
+        return rows.Select(r => new DocumentVersionReference(r.TenantId!.Value, r.DocumentId, r.VersionId)).ToList();
+    }
+
     public async Task<bool> AnyForVersionAsync(Guid documentVersionId, ProcessingStage stage, CancellationToken cancellationToken = default)
         => await (await GetQueryableAsync()).AnyAsync(x => x.DocumentVersionId == documentVersionId && x.Stage == stage,
             GetCancellationToken(cancellationToken));

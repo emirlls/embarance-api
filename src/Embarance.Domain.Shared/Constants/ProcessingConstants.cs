@@ -34,6 +34,9 @@ public static class ProcessingConstants
     /// <summary>An OCR page below this mean confidence puts the document in review.</summary>
     public const double LowOcrConfidence = 0.6;
 
+    /// <summary>Page text sent for analysis (the processing service's limit); later pages are left out, for review.</summary>
+    public const int MaxAnalysisCharacters = 200_000;
+
     public const int FieldValueMaxLength = 500;
     public const int SourceTextMaxLength = 300;
     public const int FieldKeyMaxLength = 64;

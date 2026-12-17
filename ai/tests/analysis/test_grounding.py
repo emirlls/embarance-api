@@ -20,6 +20,13 @@ def test_a_currency_symbol_is_found_as_written():
     assert not contains("Genel Toplam: 1.250 TL", "€")
 
 
+def test_a_long_sentence_is_cut_at_a_word():
+    sentence = "Kaza Kadıköy'de oldu " + "uzun " * 100 + "."
+    quote, _ = find_quote("kaza kadıköy oldu", sentence)
+
+    assert len(quote) <= 300 and sentence.startswith(quote) and sentence[len(quote)] == " "
+
+
 def test_a_quote_that_is_not_in_the_text_is_rejected():
     assert find_quote("06 XYZ 999", "Plaka: 34 ABC 123") is None
     assert find_quote("", "Plaka: 34 ABC 123") is None

@@ -40,6 +40,7 @@ EXACT_QUOTE_CONFIDENCE = 0.8
 LOOSE_QUOTE_CONFIDENCE = 0.6
 # Characters of document text given to the model (about 3k tokens of Turkish), leaving room for the answer.
 MODEL_TEXT_BUDGET = 9_000
+MIN_BOX_TEXT_LENGTH = 4
 
 UNGROUNDED = "UngroundedValueDropped"
 # The model did not give a valid answer twice; the rule results are returned alone, for review.
@@ -182,10 +183,25 @@ class DocumentAnalyzer:
 
 
 def _box(page: PageInput, source_text: str) -> BoundingBox | None:
-    """The OCR line that holds the source text, when the page was OCR'd."""
-    folded = fold(source_text)
+    """The OCR line that holds the source text (or that it holds), when the page was OCR'd.
+
+    Whole words only, and lines of a few letters are ignored: a fragment like "a" is in almost any quote. The longest
+    matching line wins; its box is kept on the page.
+    """
+    folded = f" {fold(source_text)} "
+    best = None
     for block in page.blocks:
         block_text = fold(block.text)
-        if block_text and (block_text in folded or folded in block_text):
-            return BoundingBox(x=block.x, y=block.y, width=block.width, height=block.height)
-    return None
+        if len(block_text) < MIN_BOX_TEXT_LENGTH:
+            continue
+        if f" {block_text} " in folded or folded.strip() in block_text:
+            if best is None or len(block_text) > len(fold(best.text)):
+                best = block
+    if best is None:
+        return None
+    x, y = _unit(best.x), _unit(best.y)
+    return BoundingBox(x=x, y=y, width=min(_unit(best.width), 1 - x), height=min(_unit(best.height), 1 - y))
+
+
+def _unit(value: float) -> float:
+    return min(max(value, 0.0), 1.0)

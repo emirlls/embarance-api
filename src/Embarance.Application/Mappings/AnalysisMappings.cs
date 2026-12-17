@@ -24,12 +24,14 @@ public static class AnalysisMappings
             .Select(f => Fill(new ExtractedFieldDto(), f, canViewSensitiveData)).ToList()
     };
 
-    public static ClaimExtractedFieldDto ToClaimFieldDto(this ExtractedField field, ClaimDocument document,
-        DocumentVersion version, bool canViewSensitiveData)
+    public static ClaimExtractedFieldDto ToClaimFieldDto(this ExtractedField field, DocumentAnalysis analysis,
+        ClaimDocument document, DocumentVersion version, bool canViewSensitiveData)
     {
         var dto = Fill(new ClaimExtractedFieldDto(), field, canViewSensitiveData);
         dto.ClaimDocumentId = document.Id;
         dto.DocumentCategory = document.Category;
+        dto.AnalysisCategory = analysis.Category;
+        dto.CategoryNeedsReview = analysis.CategoryNeedsReview;
         dto.VersionNumber = version.VersionNumber;
         dto.FileName = version.FileName;
         return dto;
@@ -41,12 +43,13 @@ public static class AnalysisMappings
         dto.Id = field.Id;
         dto.Key = field.Key;
         dto.Type = field.Type;
-        dto.Value = masked ? Mask(field.Value) : field.Value;
-        dto.NormalizedValue = masked && field.NormalizedValue is not null ? Mask(field.NormalizedValue) : field.NormalizedValue;
+        dto.Value = masked ? Mask(field.Value) : Visible(field.Value, canViewSensitiveData);
+        dto.NormalizedValue = field.NormalizedValue is null ? null
+            : masked ? Mask(field.NormalizedValue) : Visible(field.NormalizedValue, canViewSensitiveData);
         dto.Confidence = field.Confidence;
         dto.PageNumber = field.PageNumber;
         // The quote of a sensitive field is the value itself, so it is withheld; other quotes may still hold one.
-        dto.SourceText = masked ? null : canViewSensitiveData ? field.SourceText : SensitiveText.MaskNationalIds(field.SourceText);
+        dto.SourceText = masked ? null : Visible(field.SourceText, canViewSensitiveData);
         dto.BoundingBox = field.BoundingBox is { } box
             ? new FieldBoxDto { X = box.X, Y = box.Y, Width = box.Width, Height = box.Height }
             : null;
@@ -57,6 +60,10 @@ public static class AnalysisMappings
         dto.ReviewReason = field.ReviewReason;
         return dto;
     }
+
+    /// <summary>A free-text value of any field may still hold a kimlik no (a whole line read as a name).</summary>
+    private static string Visible(string value, bool canViewSensitiveData)
+        => canViewSensitiveData ? value : SensitiveText.MaskNationalIds(value);
 
     private static string Mask(string value)
         => SensitiveText.Mask(new string(value.Where(c => !char.IsWhiteSpace(c)).ToArray()));

@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
-from app.analysis.grounding import MAX_SOURCE_LENGTH
+from app.analysis.grounding import clip
 from app.analysis.schemas import FieldDefinition, PageInput
 
 _LETTERS = "A-ZÇĞİÖŞÜ"
@@ -30,10 +30,10 @@ PATTERNS: dict[str, re.Pattern[str]] = {
 # Labels (folded to lower case Turkish) that introduce a field's value on the same line.
 LABELS: dict[str, tuple[str, ...]] = {
     "PolicyNumber": ("poliçe no", "poliçe numarası", "police no"),
-    "ReportNumber": ("tutanak no", "rapor no", "dosya no"),
+    "ReportNumber": ("tutanak no", "rapor no"),
     "ClaimNumber": ("hasar dosya no", "hasar no"),
     "IncidentDate": ("kaza tarihi", "olay tarihi", "hasar tarihi"),
-    "IncidentTime": ("kaza saati", "olay saati", "saat"),
+    "IncidentTime": ("kaza saati", "olay saati"),
     "DriverLicenseNumber": ("ehliyet no", "sürücü belgesi no", "belge no"),
     "ModelYear": ("model yılı",),
     "InvoiceAmount": ("genel toplam", "fatura tutarı", "ödenecek tutar"),
@@ -84,8 +84,11 @@ def _labelled(field: FieldDefinition, pages: list[PageInput]) -> RuleMatch | Non
                     continue
                 rest = line[start + len(label):].lstrip(" :.-\t")
                 value = pattern.search(rest)
+                # An identifier has digits: "Poliçe No: Yok" holds no number.
+                if value and field.type == "Identifier" and not any(c.isdigit() for c in value.group(0)):
+                    continue
                 if value and rest[: value.start()].strip(" :") == "":
-                    return RuleMatch(value.group(0).strip(), page.page_number, line.strip()[:MAX_SOURCE_LENGTH])
+                    return RuleMatch(value.group(0).strip(), page.page_number, clip(line))
     return None
 
 
@@ -103,7 +106,7 @@ def _unique(field: FieldDefinition, pages: list[PageInput]) -> RuleMatch | None:
     if len(distinct) != 1:
         return None
     value, page_number, line = hits[0]
-    return RuleMatch(value, page_number, line[:MAX_SOURCE_LENGTH])
+    return RuleMatch(value, page_number, clip(line))
 
 
 def _compact(value: str) -> str:
