@@ -15,12 +15,13 @@ from __future__ import annotations
 import json
 from typing import TypeVar
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from app.analysis.classification import CATEGORIES, combine, rule_category
 from app.analysis.field_rules import find_by_rules
 from app.analysis.grounding import contains, find_quote, fold
 from app.analysis.ollama import ChatModel, ModelBadResponse
+from app.analysis.structured import ask_structured
 from app.analysis.schemas import (
     AnalysisRequest,
     AnalysisResponse,
@@ -70,8 +71,6 @@ Fields:
 
 PAGES:
 {pages}"""
-
-_REPAIR = "Your previous answer was not valid for the required JSON schema ({error}). Answer again with only the corrected JSON."
 
 
 class DocumentAnalyzer:
@@ -152,20 +151,7 @@ class DocumentAnalyzer:
             return None
 
     async def _ask(self, prompt: str, answer_type: type[T]) -> T:
-        messages = [{"role": "system", "content": _SYSTEM}, {"role": "user", "content": prompt}]
-        schema = answer_type.model_json_schema(by_alias=True)
-        answer = await self._model.chat(messages, schema)
-        try:
-            return answer_type.model_validate_json(answer)
-        except ValidationError as error:
-            detail = str(error).replace("\n", " ")[:300]
-            repair = messages + [{"role": "assistant", "content": answer[:2000]},
-                                 {"role": "user", "content": _REPAIR.format(error=detail)}]
-            repaired = await self._model.chat(repair, schema)
-            try:
-                return answer_type.model_validate_json(repaired)
-            except ValidationError as repeated:
-                raise ModelBadResponse("model answer does not match the schema") from repeated
+        return await ask_structured(self._model, _SYSTEM, prompt, answer_type)
 
     @staticmethod
     def _pages_text(pages: list[PageInput], warnings: list[str]) -> str:

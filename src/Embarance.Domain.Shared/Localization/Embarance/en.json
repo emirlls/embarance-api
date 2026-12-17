@@ -30,6 +30,8 @@
     "Permission:Embarance.Documents.Archive": "Archive documents",
     "Permission:Embarance.Documents.Reprocess": "Reprocess documents",
     "Permission:Embarance.Documents.ViewSensitiveData": "View sensitive extracted data",
+    "Permission:Embarance.Claims.ReviewFindings": "Review findings",
+    "Permission:Embarance.Claims.ManageRequirements": "Manage required documents",
     "Permission:Embarance.AuditLogs": "Audit logs",
     "Permission:Embarance.AuditLogs.Default": "View audit logs"
   }

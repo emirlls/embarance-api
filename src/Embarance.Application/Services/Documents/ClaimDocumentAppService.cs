@@ -149,6 +149,7 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
         var (document, _) = await _accessGuard.GetDocumentAsync(id, cancellationToken);
         document.ChangeCategory(input.Category);
         await _documentRepository.UpdateAsync(document, autoSave: true, cancellationToken);
+        await PublishClaimChangedAsync(document.TenantId!.Value, document.ClaimFileId);
         return await ToDtoAsync(document, cancellationToken);
     }
 
@@ -158,6 +159,7 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
         var (document, _) = await _accessGuard.GetDocumentAsync(id, cancellationToken);
         document.Reject(input.Reason);
         await _documentRepository.UpdateAsync(document, autoSave: true, cancellationToken);
+        await PublishClaimChangedAsync(document.TenantId!.Value, document.ClaimFileId);
         return await ToDtoAsync(document, cancellationToken);
     }
 
@@ -167,6 +169,7 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
         var (document, _) = await _accessGuard.GetDocumentAsync(id, cancellationToken);
         document.Archive();
         await _documentRepository.UpdateAsync(document, autoSave: true, cancellationToken);
+        await PublishClaimChangedAsync(document.TenantId!.Value, document.ClaimFileId);
         return await ToDtoAsync(document, cancellationToken);
     }
 

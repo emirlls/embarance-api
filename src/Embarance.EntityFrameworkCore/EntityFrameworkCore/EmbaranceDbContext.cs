@@ -1,6 +1,7 @@
 using Embarance.Claims;
 using Embarance.Constants;
 using Embarance.Documents;
+using Embarance.Findings;
 using Embarance.Analysis;
 using Embarance.Processing;
 using Microsoft.EntityFrameworkCore;
@@ -26,6 +27,9 @@ public class EmbaranceDbContext : AbpDbContext<EmbaranceDbContext>, IEmbaranceDb
     public DbSet<DocumentPage> DocumentPages { get; set; } = default!;
     public DbSet<DocumentAnalysis> DocumentAnalyses { get; set; } = default!;
     public DbSet<ExtractedField> ExtractedFields { get; set; } = default!;
+    public DbSet<ClaimFinding> ClaimFindings { get; set; } = default!;
+    public DbSet<ClaimAnalysis> ClaimAnalyses { get; set; } = default!;
+    public DbSet<ClaimRequirementSet> ClaimRequirementSets { get; set; } = default!;
     public DbSet<OutgoingEventRecord> OutgoingEvents { get; set; } = default!;
     public DbSet<IncomingEventRecord> IncomingEvents { get; set; } = default!;
 

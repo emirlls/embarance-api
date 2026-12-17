@@ -50,6 +50,7 @@ public class ClaimFileAppService : EmbaranceAppService, IClaimFileAppService
     public async Task<ClaimFileDetailDto> CreateAsync(CreateClaimFileDto input, CancellationToken cancellationToken = default)
     {
         var claim = await _claimFileManager.CreateAsync(input.ToDetails(), input.Priority, input.SlaDueAt, CurrentUser.Id, cancellationToken);
+        await PublishClaimChangedAsync(claim.TenantId!.Value, claim.Id);
         return claim.ToDetailDto();
     }
 
@@ -60,6 +61,7 @@ public class ClaimFileAppService : EmbaranceAppService, IClaimFileAppService
         claim.UpdateDetails(input.ToDetails());
         claim.SetPriority(input.Priority, input.SlaDueAt);
         await _claimFileRepository.UpdateAsync(claim, autoSave: true, cancellationToken);
+        await PublishClaimChangedAsync(claim.TenantId!.Value, claim.Id);
         return claim.ToDetailDto();
     }
 

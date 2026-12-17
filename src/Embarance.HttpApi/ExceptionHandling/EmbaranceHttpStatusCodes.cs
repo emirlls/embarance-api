@@ -18,6 +18,10 @@ public static class EmbaranceHttpStatusCodes
         [ExceptionCodes.Claim.NotFound] = HttpStatusCode.NotFound,
         [ExceptionCodes.Document.NotFound] = HttpStatusCode.NotFound,
         [ExceptionCodes.Document.AnalysisNotFound] = HttpStatusCode.NotFound,
+        [ExceptionCodes.Finding.NotFound] = HttpStatusCode.NotFound,
+        [ExceptionCodes.Finding.NotActive] = HttpStatusCode.Conflict,
+        [ExceptionCodes.Finding.ReasonRequired] = HttpStatusCode.BadRequest,
+        [ExceptionCodes.Finding.InvalidRequirement] = HttpStatusCode.BadRequest,
 
         // Valid requests that conflict with the current state.
         [ExceptionCodes.Claim.InvalidStatusTransition] = HttpStatusCode.Conflict,
