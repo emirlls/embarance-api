@@ -25,6 +25,7 @@ public static class DocumentMappings
     public static DocumentProcessingDto ToDto(this DocumentProcessingJob job, ClaimDocument document) => new()
     {
         VersionNumber = document.Versions.FirstOrDefault(v => v.Id == job.DocumentVersionId)?.VersionNumber ?? 0,
+        Stage = job.Stage,
         Status = job.Status,
         AttemptCount = job.AttemptCount,
         NextAttemptAt = job.Status == ProcessingJobStatus.Pending ? job.NextAttemptAt : null,

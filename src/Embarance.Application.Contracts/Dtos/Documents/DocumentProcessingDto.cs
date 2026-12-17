@@ -3,10 +3,11 @@ using Embarance.Enums;
 
 namespace Embarance.Dtos.Documents;
 
-/// <summary>The latest text-extraction job of a document.</summary>
+/// <summary>The latest processing job of a document: text extraction, then analysis.</summary>
 public class DocumentProcessingDto
 {
     public int VersionNumber { get; set; }
+    public ProcessingStage Stage { get; set; }
     public ProcessingJobStatus Status { get; set; }
     public int AttemptCount { get; set; }
 

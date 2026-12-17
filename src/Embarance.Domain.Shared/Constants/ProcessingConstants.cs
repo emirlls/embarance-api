@@ -15,6 +15,21 @@ public static class ProcessingConstants
     /// </summary>
     public static readonly TimeSpan Lease = TimeSpan.FromMinutes(15);
 
+    /// <summary>A predicted category is applied (not confirmed) at or above this confidence.</summary>
+    public const double AutoClassificationThreshold = 0.75;
+
+    /// <summary>An extracted value below this confidence needs review.</summary>
+    public const double FieldReviewThreshold = 0.75;
+
+    /// <summary>An OCR page below this mean confidence puts the document in review.</summary>
+    public const double LowOcrConfidence = 0.6;
+
+    public const int FieldValueMaxLength = 500;
+    public const int SourceTextMaxLength = 300;
+    public const int FieldKeyMaxLength = 64;
+    public const int ModelNameMaxLength = 128;
+    public const int PromptVersionMaxLength = 64;
+
     public const int ErrorCodeMaxLength = 64;
     public const int EngineNameMaxLength = 64;
     public const int EngineVersionMaxLength = 64;

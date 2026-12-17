@@ -29,8 +29,9 @@ public class EfCoreDocumentProcessingJobRepository
             .ToListAsync(GetCancellationToken(cancellationToken));
     }
 
-    public async Task<bool> AnyForVersionAsync(Guid documentVersionId, CancellationToken cancellationToken = default)
-        => await (await GetQueryableAsync()).AnyAsync(x => x.DocumentVersionId == documentVersionId, GetCancellationToken(cancellationToken));
+    public async Task<bool> AnyForVersionAsync(Guid documentVersionId, ProcessingStage stage, CancellationToken cancellationToken = default)
+        => await (await GetQueryableAsync()).AnyAsync(x => x.DocumentVersionId == documentVersionId && x.Stage == stage,
+            GetCancellationToken(cancellationToken));
 
     public async Task<DocumentProcessingJob?> FindActiveByDocumentAsync(Guid claimDocumentId, CancellationToken cancellationToken = default)
     {
@@ -54,6 +55,6 @@ public class EfCoreDocumentProcessingJobRepository
             .ToListAsync(GetCancellationToken(cancellationToken));
         return jobs
             .GroupBy(x => x.ClaimDocumentId)
-            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.CreationTime).ThenByDescending(x => x.NextAttemptAt).First());
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(x => x.CreationTime).ThenByDescending(x => x.Stage).First());
     }
 }

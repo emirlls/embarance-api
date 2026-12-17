@@ -13,7 +13,7 @@ namespace Embarance.Processing;
 /// </summary>
 public interface IDocumentTextExtractor
 {
-    /// <exception cref="DocumentExtractionException">The file could not be read; tells whether retrying can help.</exception>
+    /// <exception cref="DocumentProcessingException">The file could not be read; tells whether retrying can help.</exception>
     Task<DocumentTextExtraction> ExtractAsync(string fileName, Stream content, CancellationToken cancellationToken);
 }
 
@@ -32,9 +32,9 @@ public sealed record ExtractedPage(
 
 public sealed record ExtractedTextBlock(string Text, double X, double Y, double Width, double Height, double Confidence);
 
-public class DocumentExtractionException : Exception
+public class DocumentProcessingException : Exception
 {
-    public DocumentExtractionException(string errorCode, bool isTransient, Exception? innerException = null)
+    public DocumentProcessingException(string errorCode, bool isTransient, Exception? innerException = null)
         : base($"Text extraction failed: {errorCode}", innerException)
     {
         ErrorCode = errorCode;

@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Embarance.Constants;
+using Embarance.Dtos.Analysis;
 using Embarance.Dtos.Documents;
 using Embarance.Permissions.Documents;
 using Embarance.Services.Documents;
@@ -75,7 +76,17 @@ public class ClaimDocumentController : EmbaranceController, IClaimDocumentAppSer
     public Task<ListResultDto<DocumentPageDto>> GetPagesAsync(Guid id, [FromQuery] int? versionNumber, CancellationToken cancellationToken = default)
         => _documentAppService.GetPagesAsync(id, versionNumber, cancellationToken);
 
-    /// <summary>Runs text extraction of the current version again (e.g. after a failure).</summary>
+    /// <summary>The category and extracted fields (with their page and source text) of a version; the current one by default.</summary>
+    [HttpGet("documents/{id:guid}/analysis")]
+    public Task<DocumentAnalysisDto> GetAnalysisAsync(Guid id, [FromQuery] int? versionNumber, CancellationToken cancellationToken = default)
+        => _documentAppService.GetAnalysisAsync(id, versionNumber, cancellationToken);
+
+    /// <summary>The fields extracted from the claim's active documents, each with the document it came from.</summary>
+    [HttpGet("claims/{claimId:guid}/extracted-fields")]
+    public Task<ListResultDto<ClaimExtractedFieldDto>> GetClaimExtractedFieldsAsync(Guid claimId, CancellationToken cancellationToken = default)
+        => _documentAppService.GetClaimExtractedFieldsAsync(claimId, cancellationToken);
+
+    /// <summary>Runs text extraction and analysis of the current version again (e.g. after a failure).</summary>
     [HttpPost("documents/{id:guid}/reprocess")]
     [Authorize(DocumentPermissions.Reprocess)]
     public Task<ClaimDocumentDto> ReprocessAsync(Guid id, CancellationToken cancellationToken = default)

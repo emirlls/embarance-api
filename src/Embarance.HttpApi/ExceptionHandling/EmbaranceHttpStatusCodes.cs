@@ -17,6 +17,7 @@ public static class EmbaranceHttpStatusCodes
         // Unknown records and records outside the caller's tenant or assignment, which are not revealed.
         [ExceptionCodes.Claim.NotFound] = HttpStatusCode.NotFound,
         [ExceptionCodes.Document.NotFound] = HttpStatusCode.NotFound,
+        [ExceptionCodes.Document.AnalysisNotFound] = HttpStatusCode.NotFound,
 
         // Valid requests that conflict with the current state.
         [ExceptionCodes.Claim.InvalidStatusTransition] = HttpStatusCode.Conflict,

@@ -1,0 +1,13 @@
+using System;
+using Embarance.Enums;
+
+namespace Embarance.Dtos.Analysis;
+
+/// <summary>A field extracted from one of the claim's current documents, with the document it came from.</summary>
+public class ClaimExtractedFieldDto : ExtractedFieldDto
+{
+    public Guid ClaimDocumentId { get; set; }
+    public DocumentCategory DocumentCategory { get; set; }
+    public int VersionNumber { get; set; }
+    public string FileName { get; set; } = default!;
+}

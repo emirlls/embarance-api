@@ -24,6 +24,164 @@ namespace Embarance.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Embarance.Analysis.DocumentAnalysis", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Category")
+                        .HasColumnType("integer")
+                        .HasColumnName("category");
+
+                    b.Property<double>("CategoryConfidence")
+                        .HasColumnType("double precision")
+                        .HasColumnName("category_confidence");
+
+                    b.Property<bool>("CategoryNeedsReview")
+                        .HasColumnType("boolean")
+                        .HasColumnName("category_needs_review");
+
+                    b.Property<Guid>("ClaimDocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("claim_document_id");
+
+                    b.Property<int>("ClassificationMethod")
+                        .HasColumnType("integer")
+                        .HasColumnName("classification_method");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("concurrency_stamp");
+
+                    b.Property<DateTime>("CreationTime")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creation_time");
+
+                    b.Property<Guid?>("CreatorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("creator_id");
+
+                    b.Property<Guid>("DocumentVersionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_version_id");
+
+                    b.Property<string>("ExtraProperties")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("extra_properties");
+
+                    b.Property<string>("ModelName")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("model_name");
+
+                    b.Property<bool>("NeedsReview")
+                        .HasColumnType("boolean")
+                        .HasColumnName("needs_review");
+
+                    b.Property<string>("PromptVersion")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("prompt_version");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_document_analyses");
+
+                    b.HasIndex("ClaimDocumentId")
+                        .HasDatabaseName("ix_document_analyses_claim_document_id");
+
+                    b.HasIndex("DocumentVersionId", "CreationTime")
+                        .HasDatabaseName("ix_document_analyses_document_version_id_creation_time");
+
+                    b.HasIndex("TenantId", "ClaimDocumentId")
+                        .HasDatabaseName("ix_document_analyses_tenant_id_claim_document_id");
+
+                    b.ToTable("document_analyses", "embarance");
+                });
+
+            modelBuilder.Entity("Embarance.Analysis.ExtractedField", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<double>("Confidence")
+                        .HasColumnType("double precision")
+                        .HasColumnName("confidence");
+
+                    b.Property<Guid>("DocumentAnalysisId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_analysis_id");
+
+                    b.Property<bool>("IsSensitive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_sensitive");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("key");
+
+                    b.Property<int>("Method")
+                        .HasColumnType("integer")
+                        .HasColumnName("method");
+
+                    b.Property<string>("NormalizedValue")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("normalized_value");
+
+                    b.Property<int>("PageNumber")
+                        .HasColumnType("integer")
+                        .HasColumnName("page_number");
+
+                    b.Property<int>("ReviewReason")
+                        .HasColumnType("integer")
+                        .HasColumnName("review_reason");
+
+                    b.Property<string>("SourceText")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("source_text");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("tenant_id");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("integer")
+                        .HasColumnName("type");
+
+                    b.Property<string>("Value")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("value");
+
+                    b.HasKey("Id")
+                        .HasName("pk_extracted_fields");
+
+                    b.HasIndex("DocumentAnalysisId")
+                        .HasDatabaseName("ix_extracted_fields_document_analysis_id");
+
+                    b.HasIndex("TenantId", "Key", "NormalizedValue")
+                        .HasDatabaseName("ix_extracted_fields_tenant_id_key_normalized_value");
+
+                    b.ToTable("extracted_fields", "embarance");
+                });
+
             modelBuilder.Entity("Embarance.Claims.ClaimFile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -515,6 +673,10 @@ namespace Embarance.Migrations
                     b.Property<DateTime>("NextAttemptAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("next_attempt_at");
+
+                    b.Property<int>("Stage")
+                        .HasColumnType("integer")
+                        .HasColumnName("stage");
 
                     b.Property<DateTime?>("StartedAt")
                         .HasColumnType("timestamp with time zone")
@@ -2576,6 +2738,59 @@ namespace Embarance.Migrations
                     b.ToTable("tenant_connection_strings", (string)null);
                 });
 
+            modelBuilder.Entity("Embarance.Analysis.DocumentAnalysis", b =>
+                {
+                    b.HasOne("Embarance.Documents.ClaimDocument", null)
+                        .WithMany()
+                        .HasForeignKey("ClaimDocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_analyses_claim_documents_claim_document_id");
+
+                    b.HasOne("Embarance.Documents.DocumentVersion", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentVersionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_document_analyses_document_versions_document_version_id");
+                });
+
+            modelBuilder.Entity("Embarance.Analysis.ExtractedField", b =>
+                {
+                    b.HasOne("Embarance.Analysis.DocumentAnalysis", null)
+                        .WithMany("Fields")
+                        .HasForeignKey("DocumentAnalysisId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_extracted_fields_document_analyses_document_analysis_id");
+
+                    b.OwnsOne("Embarance.Analysis.FieldBox", "BoundingBox", b1 =>
+                        {
+                            b1.Property<Guid>("ExtractedFieldId");
+
+                            b1.Property<double>("Height");
+
+                            b1.Property<double>("Width");
+
+                            b1.Property<double>("X");
+
+                            b1.Property<double>("Y");
+
+                            b1.HasKey("ExtractedFieldId");
+
+                            b1.ToTable("extracted_fields", "embarance");
+
+                            b1
+                                .ToJson("bounding_box")
+                                .HasColumnType("jsonb");
+
+                            b1.WithOwner()
+                                .HasForeignKey("ExtractedFieldId");
+                        });
+
+                    b.Navigation("BoundingBox");
+                });
+
             modelBuilder.Entity("Embarance.Claims.ClaimStatusHistory", b =>
                 {
                     b.HasOne("Embarance.Claims.ClaimFile", null)
@@ -2883,6 +3098,11 @@ namespace Embarance.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_tenant_connection_strings_tenants_tenant_id");
+                });
+
+            modelBuilder.Entity("Embarance.Analysis.DocumentAnalysis", b =>
+                {
+                    b.Navigation("Fields");
                 });
 
             modelBuilder.Entity("Embarance.Claims.ClaimFile", b =>

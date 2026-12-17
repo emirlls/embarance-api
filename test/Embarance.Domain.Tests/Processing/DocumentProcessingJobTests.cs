@@ -10,7 +10,8 @@ public class DocumentProcessingJobTests
 {
     private static readonly DateTime Now = new(2026, 12, 17, 9, 0, 0, DateTimeKind.Utc);
 
-    private static DocumentProcessingJob NewJob() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Now);
+    private static DocumentProcessingJob NewJob() => new(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(),
+        ProcessingStage.TextExtraction, Now);
 
     [Fact]
     public void A_new_job_is_pending_and_due_at_once()

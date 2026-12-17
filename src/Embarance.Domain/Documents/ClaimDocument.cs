@@ -93,6 +93,17 @@ public class ClaimDocument : FullAuditedAggregateRoot<Guid>, IMultiTenant
 
     public void MarkProcessingFailed(Guid versionId) => SetProcessingStatus(versionId, DocumentStatus.Failed);
 
+    /// <summary>
+    /// Sets an automatically predicted category. It stays unconfirmed, and it never replaces a person's choice.
+    /// </summary>
+    public void ApplyClassification(DocumentCategory category)
+    {
+        if (!IsCategoryConfirmed && IsEditable)
+        {
+            Category = category;
+        }
+    }
+
     public void QueueForReprocessing()
     {
         EnsureEditable();

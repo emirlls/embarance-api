@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Embarance.Enums;
 using Volo.Abp.Domain.Repositories;
 
 namespace Embarance.Processing;
@@ -14,7 +15,7 @@ public interface IDocumentProcessingJobRepository : IRepository<DocumentProcessi
     /// </summary>
     Task<List<DocumentProcessingJob>> GetDueAsync(DateTime now, int maxCount, CancellationToken cancellationToken = default);
 
-    Task<bool> AnyForVersionAsync(Guid documentVersionId, CancellationToken cancellationToken = default);
+    Task<bool> AnyForVersionAsync(Guid documentVersionId, ProcessingStage stage, CancellationToken cancellationToken = default);
 
     Task<DocumentProcessingJob?> FindActiveByDocumentAsync(Guid claimDocumentId, CancellationToken cancellationToken = default);
 

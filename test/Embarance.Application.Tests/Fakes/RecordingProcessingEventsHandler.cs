@@ -9,8 +9,17 @@ namespace Embarance.Fakes;
 public class RecordingProcessingEventsHandler :
     IDistributedEventHandler<DocumentTextExtractedEto>,
     IDistributedEventHandler<DocumentProcessingFailedEto>,
+    IDistributedEventHandler<DocumentAnalyzedEto>,
     ISingletonDependency
 {
+    public ConcurrentQueue<DocumentAnalyzedEto> Analyzed { get; } = new();
+
+    public Task HandleEventAsync(DocumentAnalyzedEto eventData)
+    {
+        Analyzed.Enqueue(eventData);
+        return Task.CompletedTask;
+    }
+
     public ConcurrentQueue<DocumentTextExtractedEto> Extracted { get; } = new();
     public ConcurrentQueue<DocumentProcessingFailedEto> Failed { get; } = new();
 
