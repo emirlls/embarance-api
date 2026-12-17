@@ -67,6 +67,8 @@ public class EmbaranceApplicationTestModule : AbpModule
         context.Services.Replace(ServiceDescriptor.Singleton<IDynamicPermissionDefinitionStore, NullDynamicPermissionDefinitionStore>());
         context.Services.Replace(ServiceDescriptor.Transient<IPermissionChecker, RolePermissionChecker>());
         context.Services.TryAddSingleton(_ => Substitute.For<ITenantRepository>());
+        // The test database has no audit tables; tests set what the audit store answers.
+        context.Services.Replace(ServiceDescriptor.Singleton(_ => Substitute.For<Volo.Abp.AuditLogging.IAuditLogRepository>()));
         context.Services.Replace(ServiceDescriptor.Singleton(_ => CreateUserRepository()));
 
         var connection = CreateDatabaseAndGetConnection();
@@ -84,6 +86,11 @@ public class EmbaranceApplicationTestModule : AbpModule
                 var user = TestUsers.All.FirstOrDefault(u => u.Id == call.ArgAt<Guid>(0));
                 return user is null ? null : new IdentityUser(user.Id, user.UserName, $"{user.UserName}@example.test", user.TenantId);
             });
+        // Like the real repository the list holds active and inactive users; it ignores the tenant filter here, so
+        // services must not rely on it alone.
+        repository.GetListAsync().ReturnsForAnyArgs(_ => TestUsers.All
+            .Select(u => new IdentityUser(u.Id, u.UserName, $"{u.UserName}@example.test", u.TenantId))
+            .ToList());
         return repository;
     }
 

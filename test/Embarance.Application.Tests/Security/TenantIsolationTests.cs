@@ -12,6 +12,7 @@ using Embarance.Enums;
 using Embarance.Fakes;
 using Embarance.Findings;
 using Embarance.Processing;
+using Embarance.Services.Audit;
 using Embarance.Services.Claims;
 using Embarance.Services.Findings;
 using Embarance.Services.Reviews;
@@ -135,6 +136,15 @@ public class TenantIsolationTests : EmbaranceApplicationTestBase
                 ReviewAppService.DecideFieldAsync(a.DocumentId,
                     new DecideFieldDto { FieldKey = FieldKeys.PlateNumber, Kind = FieldDecisionKind.Confirmed }),
             [$"{nameof(IDocumentReviewAppService)}.{nameof(IDocumentReviewAppService.CompleteAsync)}"] = () => ReviewAppService.CompleteAsync(a.DocumentId),
+
+            // Claims managers do not read the audit log; the other tenant's auditor does.
+            [$"{nameof(IAuditLogAppService)}.{nameof(IAuditLogAppService.GetClaimChangesAsync)}"] = async () =>
+            {
+                using (LoginAs(TestUsers.OtherTenantAuditor))
+                {
+                    await GetRequiredService<IAuditLogAppService>().GetClaimChangesAsync(a.ClaimId);
+                }
+            },
         };
     }
 
