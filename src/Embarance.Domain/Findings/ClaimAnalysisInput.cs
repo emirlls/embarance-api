@@ -4,6 +4,8 @@ using Embarance.Analysis;
 using Embarance.Claims;
 using Embarance.Documents;
 
+using Embarance.Enums;
+
 namespace Embarance.Findings;
 
 /// <summary>What the claim rules look at: the claim record, its documents with their newest analysis, and the checklist.</summary>
@@ -19,4 +21,9 @@ public sealed record ClaimAnalysisInput(ClaimFile Claim, IReadOnlyList<DocumentS
 }
 
 /// <param name="Analysis">The newest analysis of the current version; <c>null</c> while it is processing or when it failed.</param>
-public sealed record DocumentState(ClaimDocument Document, DocumentAnalysis? Analysis);
+public sealed record DocumentState(ClaimDocument Document, DocumentAnalysis? Analysis)
+{
+    /// <summary>It could not be processed, or its text is missing or too poor to rely on. A damage photo has no text to read.</summary>
+    public bool IsUnreadable => Document.Status == DocumentStatus.Failed
+                                || (Analysis?.HasPoorText == true && Document.Category != DocumentCategory.DamagePhoto);
+}

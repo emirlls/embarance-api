@@ -90,10 +90,8 @@ public class ClaimAnalysisAppService : EmbaranceAppService, IClaimAnalysisAppSer
     {
         var (total, items) = await _findingRepository.GetReviewQueueAsync(await _accessGuard.GetVisibleToUserIdAsync(),
             input.SkipCount, input.MaxResultCount, cancellationToken);
-        var claims = (await _claimRepository.GetListAsync(c => items.Select(i => i.ClaimFileId).Contains(c.Id),
-            cancellationToken: cancellationToken)).ToDictionary(c => c.Id);
-        return new PagedResultDto<ReviewQueueItemDto>(total,
-            items.Where(i => claims.ContainsKey(i.ClaimFileId)).Select(i => i.ToDto(claims[i.ClaimFileId])).ToList());
+        // One query: the page shows exactly the claims the count counted.
+        return new PagedResultDto<ReviewQueueItemDto>(total, items.Select(i => i.ToDto()).ToList());
     }
 
     private async Task<ClaimAnalysisDto> ToDtoAsync(ClaimFile claim, CancellationToken cancellationToken)

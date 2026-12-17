@@ -95,6 +95,29 @@ public class ClaimRulesTests
     }
 
     [Fact]
+    public void An_owner_name_read_without_turkish_letters_is_the_same_person()
+    {
+        var scenario = new ClaimScenario(new ClaimDetails { InsuredName = "Ali Şahin Çelik" });
+        scenario.Add(DocumentCategory.VehicleRegistration, (FieldKeys.FullName, "ALI SAHIN CELIK", "Sahibi ALI SAHIN CELIK"));
+        scenario.Add(DocumentCategory.PolicyDocument, (FieldKeys.FullName, "ALİ ŞAHİN ÇELİK", "Sigortalı ALİ ŞAHİN ÇELİK"));
+
+        Evaluate(scenario).ShouldNotContain(f => f.RuleCode == ClaimRuleCodes.OwnerMismatch);
+    }
+
+    [Fact]
+    public void A_required_document_that_could_not_be_read_is_one_finding_not_one_per_missing_field()
+    {
+        var scenario = new ClaimScenario();
+        var failed = scenario.AddUnanalyzed(DocumentCategory.AccidentReport);
+        failed.MarkProcessingFailed(failed.CurrentVersion!.Id);
+        scenario.AddWithAnalysis(DocumentCategory.VehicleRegistration, "R", ocrConfidence: 0.2);
+
+        var findings = Evaluate(scenario);
+        findings.Count(f => f.Kind == FindingKind.UnreadableDocument).ShouldBe(2);
+        findings.Where(f => f.Kind == FindingKind.MissingField).ShouldBeEmpty();
+    }
+
+    [Fact]
     public void A_damage_photo_without_text_is_no_unreadable_document()
     {
         var scenario = Complete();

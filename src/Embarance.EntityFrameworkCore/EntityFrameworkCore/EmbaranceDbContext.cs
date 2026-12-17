@@ -1,3 +1,4 @@
+using Embarance.Extensions;
 using Embarance.Claims;
 using Embarance.Constants;
 using Embarance.Documents;
@@ -39,6 +40,7 @@ public class EmbaranceDbContext : AbpDbContext<EmbaranceDbContext>, IEmbaranceDb
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        builder.IgnoreJsonValueTypes();
         base.OnModelCreating(builder);
         builder.ConfigureEmbarance();
     }

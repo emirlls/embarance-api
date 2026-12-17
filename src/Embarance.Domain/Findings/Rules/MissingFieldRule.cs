@@ -6,7 +6,8 @@ namespace Embarance.Findings.Rules;
 
 /// <summary>
 /// A required document is there but none of its documents gives a required field a valid value. Not checked while a
-/// document of the category is still being processed.
+/// document of the category is still being processed, nor when
+/// none of them could be read: that is already an unreadable document, not a field per required key.
 /// </summary>
 public class MissingFieldRule : IClaimRule
 {
@@ -17,6 +18,12 @@ public class MissingFieldRule : IClaimRule
             var documents = input.Active.Where(d => d.Document.Category == requirement.Category).ToList();
             var pending = documents.Any(d => d.Analysis is null && d.Document.Status != DocumentStatus.Failed);
             if (documents.Count == 0 || pending)
+            {
+                continue;
+            }
+
+            documents = documents.Where(d => !d.IsUnreadable).ToList();
+            if (documents.Count == 0)
             {
                 continue;
             }

@@ -12,8 +12,7 @@ public class UnreadableDocumentRule : IClaimRule
 {
     public IEnumerable<FindingDraft> Evaluate(ClaimAnalysisInput input)
         => input.Active
-            .Where(d => d.Document.Status == DocumentStatus.Failed
-                        || (d.Analysis?.HasPoorText == true && d.Document.Category != DocumentCategory.DamagePhoto))
+            .Where(d => d.IsUnreadable)
             .Select(d => new FindingDraft(FindingKind.UnreadableDocument, ClaimRuleCodes.UnreadableDocument, FindingSeverity.Medium,
                 1, null, d.Document.Category, d.Document.CurrentVersion!.Id.ToString("N"),
                 [new FindingEvidence(d.Document.Id, d.Document.CurrentVersion.Id, null, null, null, null, d.Document.Category)]));

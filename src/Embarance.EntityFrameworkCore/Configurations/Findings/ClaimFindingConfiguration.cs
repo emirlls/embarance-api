@@ -22,6 +22,7 @@ public class ClaimFindingConfiguration : IEntityTypeConfiguration<ClaimFinding>
         builder.Property(x => x.Fingerprint).IsRequired().HasMaxLength(FindingConstants.FingerprintMaxLength);
         builder.Property(x => x.ReviewNote).HasMaxLength(FindingConstants.ReviewNoteMaxLength);
         builder.Property(x => x.Evidence).HasJsonConversion();
+        builder.Property(x => x.ReviewHistory).HasJsonConversion();
 
         builder.HasOne<ClaimFile>().WithMany().HasForeignKey(x => x.ClaimFileId).OnDelete(DeleteBehavior.Restrict);
         builder.HasIndex(x => new { x.ClaimFileId, x.Fingerprint }).IsUnique();

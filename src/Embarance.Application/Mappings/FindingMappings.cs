@@ -23,9 +23,15 @@ public static class FindingMappings
         DetectedAt = finding.DetectedAt,
         RetiredAt = finding.RetiredAt,
         ReviewStatus = finding.ReviewStatus,
-        ReviewNote = finding.ReviewNote,
+        ReviewNote = Visible(finding.ReviewNote, canViewSensitiveData),
         ReviewedByUserId = finding.ReviewedByUserId,
-        ReviewedAt = finding.ReviewedAt
+        ReviewedAt = finding.ReviewedAt,
+        ReviewHistory = finding.ReviewHistory
+            .Select(r => new FindingReviewEntryDto
+            {
+                Status = r.Status, Note = Visible(r.Note, canViewSensitiveData), UserId = r.UserId, At = r.At
+            })
+            .ToList()
     };
 
     /// <summary>Quotes are page text: a kimlik no in them is masked like in the page itself.</summary>
@@ -41,14 +47,14 @@ public static class FindingMappings
             Value = Visible(e.Value, canViewSensitiveData)
         }).ToList();
 
-    public static ReviewQueueItemDto ToDto(this ReviewQueueItem item, ClaimFile claim) => new()
+    public static ReviewQueueItemDto ToDto(this ReviewQueueItem item) => new()
     {
-        ClaimFileId = claim.Id,
-        ClaimNumber = claim.ClaimNumber,
-        Status = claim.Status,
-        Priority = claim.Priority,
-        SlaDueAt = claim.SlaDueAt,
-        AssignedUserId = claim.AssignedUserId,
+        ClaimFileId = item.ClaimFileId,
+        ClaimNumber = item.ClaimNumber,
+        Status = item.Status,
+        Priority = item.Priority,
+        SlaDueAt = item.SlaDueAt,
+        AssignedUserId = item.AssignedUserId,
         OpenFindingCount = item.OpenFindingCount,
         HighestSeverity = item.HighestSeverity,
         DocumentsInReview = item.DocumentsInReview

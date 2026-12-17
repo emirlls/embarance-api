@@ -1,3 +1,6 @@
+using Volo.Abp.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+using Embarance.EntityFrameworkCore;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -179,6 +182,34 @@ public class ClaimAnalysisFlowTests : EmbaranceApplicationTestBase
         (await FindingsAsync(claim.Id)).Items.ShouldNotContain(f => f.Id == plate.Id);
         var retired = (await FindingsAsync(claim.Id, includeRetired: true)).Items.Single(f => f.Id == plate.Id);
         (retired.IsActive, retired.ReviewStatus).ShouldBe((false, FindingReviewStatus.Dismissed));
+    }
+
+    [Fact]
+    public async Task Review_decisions_are_kept_in_order_with_their_notes_masked_and_stored_values_read_by_name()
+    {
+        var claim = await CreateClaimAsync(plate: "34 ABD 123");
+        await AddDocumentAsync(claim.Id, DocumentCategory.AccidentReport, Accident);
+        await AnalyzeClaimsAsync();
+        var plate = (await FindingsAsync(claim.Id)).Items.Single(f => f.Kind == FindingKind.Inconsistency);
+
+        await AsAsync(TestUsers.Manager, () => AnalysisAppService.ReviewFindingAsync(plate.Id,
+            new ReviewFindingDto { Status = FindingReviewStatus.Dismissed, Note = $"Ruhsat sahibi TC {NationalId} ile doğrulandı" }));
+        await AsAsync(TestUsers.Manager, () => AnalysisAppService.ReviewFindingAsync(plate.Id,
+            new ReviewFindingDto { Status = FindingReviewStatus.Open }));
+
+        var hidden = (await FindingsAsync(claim.Id, TestUsers.Operator)).Items.Single(f => f.Id == plate.Id);
+        hidden.ReviewHistory.Select(r => (r.Status, r.Note)).ShouldBe([
+            (FindingReviewStatus.Dismissed, "Ruhsat sahibi TC *******0146 ile doğrulandı"), (FindingReviewStatus.Open, (string?)null)
+        ]);
+        (await FindingsAsync(claim.Id)).Items.Single(f => f.Id == plate.Id).ReviewHistory[0].Note.ShouldContain(NationalId);
+
+        var stored = await WithUnitOfWorkAsync(async () =>
+        {
+            var dbContext = await GetRequiredService<IDbContextProvider<IEmbaranceDbContext>>().GetDbContextAsync();
+            return await ((DbContext)dbContext).Database
+                .SqlQueryRaw<string>("SELECT evidence || review_history AS \"Value\" FROM claim_findings").ToListAsync();
+        });
+        stored.ShouldContain(json => json.Contains("\"AccidentReport\"") && json.Contains("\"Dismissed\""));
     }
 
     [Fact]

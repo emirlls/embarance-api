@@ -23,6 +23,9 @@ public class ClaimAnalysis : CreationAuditedAggregateRoot<Guid>, IMultiTenant
     public DateTime DueAt { get; private set; }
     public int AttemptCount { get; private set; }
     public DateTime? StartedAt { get; private set; }
+
+    /// <summary>Identifies the current run, so a worker whose lease was taken over cannot write over the newer run.</summary>
+    public Guid? RunId { get; private set; }
     public DateTime? LeaseExpiresAt { get; private set; }
     public DateTime? CompletedAt { get; private set; }
     public string? LastErrorCode { get; private set; }
@@ -50,6 +53,9 @@ public class ClaimAnalysis : CreationAuditedAggregateRoot<Guid>, IMultiTenant
         ClaimAnalysisStatus.Running => LeaseExpiresAt <= now,
         _ => false
     };
+
+    /// <summary>Whether the run still holds the analysis (its lease was not taken over).</summary>
+    public bool IsCurrentRun(Guid runId) => Status == ClaimAnalysisStatus.Running && RunId == runId;
 
     public void Request(DateTime now)
     {
@@ -79,6 +85,7 @@ public class ClaimAnalysis : CreationAuditedAggregateRoot<Guid>, IMultiTenant
         Status = ClaimAnalysisStatus.Running;
         AttemptCount++;
         StartedAt = now;
+        RunId = Guid.NewGuid();
         LeaseExpiresAt = now + FindingConstants.AnalysisLease;
         return true;
     }

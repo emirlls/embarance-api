@@ -113,6 +113,7 @@ public class EmbaranceHttpApiHostDbContext :
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
+        builder.IgnoreJsonValueTypes();
         base.OnModelCreating(builder);
 
         builder.ConfigurePermissionManagement();

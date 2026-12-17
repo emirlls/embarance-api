@@ -620,6 +620,10 @@ namespace Embarance.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("requested_at");
 
+                    b.Property<Guid?>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
                     b.Property<DateTime?>("StartedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
@@ -734,6 +738,11 @@ namespace Embarance.Migrations
                     b.Property<DateTime?>("RetiredAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("retired_at");
+
+                    b.Property<string>("ReviewHistory")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("review_history");
 
                     b.Property<string>("ReviewNote")
                         .HasMaxLength(1000)

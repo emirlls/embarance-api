@@ -23,6 +23,17 @@ public class ClaimFindingDto : EntityDto<Guid>
     public string? ReviewNote { get; set; }
     public Guid? ReviewedByUserId { get; set; }
     public DateTime? ReviewedAt { get; set; }
+
+    /// <summary>Every decision in order; the last one is the current status.</summary>
+    public List<FindingReviewEntryDto> ReviewHistory { get; set; } = [];
+}
+
+public class FindingReviewEntryDto
+{
+    public FindingReviewStatus Status { get; set; }
+    public string? Note { get; set; }
+    public Guid? UserId { get; set; }
+    public DateTime At { get; set; }
 }
 
 /// <summary>Where something is stated: a document field (with page and quote) or, with no document, the claim record.</summary>
