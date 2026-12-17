@@ -1,0 +1,37 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using Embarance.Constants;
+using Volo.Abp.Reflection;
+
+namespace Embarance.ExceptionHandling;
+
+/// <summary>
+/// HTTP status of every business error code. ABP answers unmapped business errors with 403, which would read as an
+/// authorization failure, so every code is listed here and anything not overridden is a 400.
+/// </summary>
+public static class EmbaranceHttpStatusCodes
+{
+    private static readonly IReadOnlyDictionary<string, HttpStatusCode> Overrides = new Dictionary<string, HttpStatusCode>
+    {
+        // Unknown records and records outside the caller's tenant or assignment, which are not revealed.
+        [ExceptionCodes.Claim.NotFound] = HttpStatusCode.NotFound,
+        [ExceptionCodes.Document.NotFound] = HttpStatusCode.NotFound,
+
+        // Valid requests that conflict with the current state.
+        [ExceptionCodes.Claim.InvalidStatusTransition] = HttpStatusCode.Conflict,
+        [ExceptionCodes.Claim.Closed] = HttpStatusCode.Conflict,
+        [ExceptionCodes.Document.DuplicateVersion] = HttpStatusCode.Conflict,
+        [ExceptionCodes.Document.NotEditable] = HttpStatusCode.Conflict,
+
+        // Files the platform does not accept.
+        [ExceptionCodes.Document.UnsupportedFileType] = HttpStatusCode.UnsupportedMediaType,
+        [ExceptionCodes.Document.FileTooLarge] = HttpStatusCode.RequestEntityTooLarge
+    };
+
+    public static IReadOnlyDictionary<string, HttpStatusCode> All { get; } =
+        ReflectionHelper.GetPublicConstantsRecursively(typeof(ExceptionCodes))
+            .Where(code => code != ExceptionCodes.Namespace)
+            .Distinct()
+            .ToDictionary(code => code, code => Overrides.GetValueOrDefault(code, HttpStatusCode.BadRequest));
+}

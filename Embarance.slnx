@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/host/">
+    <Project Path="host/Embarance.HttpApi.Host/Embarance.HttpApi.Host.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Embarance.Domain.Shared/Embarance.Domain.Shared.csproj" />
+    <Project Path="src/Embarance.Domain/Embarance.Domain.csproj" />
+    <Project Path="src/Embarance.Application.Contracts/Embarance.Application.Contracts.csproj" />
+    <Project Path="src/Embarance.Application/Embarance.Application.csproj" />
+    <Project Path="src/Embarance.EntityFrameworkCore/Embarance.EntityFrameworkCore.csproj" />
+    <Project Path="src/Embarance.HttpApi/Embarance.HttpApi.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Embarance.TestBase/Embarance.TestBase.csproj" />
+    <Project Path="test/Embarance.Domain.Tests/Embarance.Domain.Tests.csproj" />
+    <Project Path="test/Embarance.Application.Tests/Embarance.Application.Tests.csproj" />
+  </Folder>
+</Solution>

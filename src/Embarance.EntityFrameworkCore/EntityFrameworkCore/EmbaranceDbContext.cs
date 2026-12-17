@@ -1,0 +1,35 @@
+using Embarance.Claims;
+using Embarance.Constants;
+using Embarance.Documents;
+using Microsoft.EntityFrameworkCore;
+using Volo.Abp.Data;
+using Volo.Abp.EntityFrameworkCore;
+using Volo.Abp.EntityFrameworkCore.DistributedEvents;
+
+namespace Embarance.EntityFrameworkCore;
+
+/// <summary>
+/// The module's own context (used by tests). At runtime the host context replaces it so that every table, the
+/// event outbox and the inbox share one connection and one transaction.
+/// </summary>
+[ConnectionStringName(DatabaseConstants.ConnectionStringName)]
+public class EmbaranceDbContext : AbpDbContext<EmbaranceDbContext>, IEmbaranceDbContext, IHasEventOutbox, IHasEventInbox
+{
+    public DbSet<ClaimFile> ClaimFiles { get; set; } = default!;
+    public DbSet<ClaimStatusHistory> ClaimStatusHistory { get; set; } = default!;
+    public DbSet<ClaimNumberSequence> ClaimNumberSequences { get; set; } = default!;
+    public DbSet<ClaimDocument> ClaimDocuments { get; set; } = default!;
+    public DbSet<DocumentVersion> DocumentVersions { get; set; } = default!;
+    public DbSet<OutgoingEventRecord> OutgoingEvents { get; set; } = default!;
+    public DbSet<IncomingEventRecord> IncomingEvents { get; set; } = default!;
+
+    public EmbaranceDbContext(DbContextOptions<EmbaranceDbContext> options) : base(options)
+    {
+    }
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+        builder.ConfigureEmbarance();
+    }
+}

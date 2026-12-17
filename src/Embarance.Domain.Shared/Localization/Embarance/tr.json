@@ -1,0 +1,32 @@
+{
+  "culture": "tr",
+  "texts": {
+    "Embarance:Tenant:Required": "Bu işlem bir kurum (kiracı) içinde yapılmalıdır.",
+    "Embarance:Claim:NotFound": "Hasar dosyası bulunamadı.",
+    "Embarance:Claim:InvalidStatusTransition": "Dosya durumu {from} durumundan {to} durumuna geçirilemez.",
+    "Embarance:Claim:Closed": "Tamamlanmış veya iptal edilmiş dosya değiştirilemez.",
+    "Embarance:Claim:AssigneeNotFound": "Atanacak kullanıcı bu kurumda bulunamadı.",
+    "Embarance:Document:NotFound": "Belge bulunamadı.",
+    "Embarance:Document:UnsupportedFileType": "Desteklenmeyen dosya türü. Yalnızca PDF, JPEG ve PNG kabul edilir.",
+    "Embarance:Document:EmptyFile": "Dosya boş.",
+    "Embarance:Document:FileTooLarge": "Dosya en fazla {maxSizeInMegabytes} MB olabilir.",
+    "Embarance:Document:DuplicateVersion": "Bu dosya belgenin bir sürümü olarak zaten yüklenmiş.",
+    "Embarance:Document:NotEditable": "Reddedilmiş veya arşivlenmiş belge değiştirilemez.",
+    "Permission:Embarance.Claims": "Hasar dosyaları",
+    "Permission:Embarance.Claims.Default": "Hasar dosyalarını görüntüleme",
+    "Permission:Embarance.Claims.ViewAll": "Tüm dosyaları görme",
+    "Permission:Embarance.Claims.Create": "Dosya oluşturma",
+    "Permission:Embarance.Claims.Update": "Dosya düzenleme",
+    "Permission:Embarance.Claims.Assign": "Dosya atama",
+    "Permission:Embarance.Claims.ChangeStatus": "Dosya durumunu değiştirme",
+    "Permission:Embarance.Documents": "Belgeler",
+    "Permission:Embarance.Documents.Default": "Belgeleri görüntüleme",
+    "Permission:Embarance.Documents.Upload": "Belge yükleme",
+    "Permission:Embarance.Documents.Download": "Belge indirme",
+    "Permission:Embarance.Documents.Classify": "Belge türünü düzeltme",
+    "Permission:Embarance.Documents.Reject": "Belge reddetme",
+    "Permission:Embarance.Documents.Archive": "Belge arşivleme",
+    "Permission:Embarance.AuditLogs": "Denetim kayıtları",
+    "Permission:Embarance.AuditLogs.Default": "Denetim kayıtlarını görüntüleme"
+  }
+}

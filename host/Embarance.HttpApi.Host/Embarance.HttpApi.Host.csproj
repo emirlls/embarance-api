@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <Import Project="..\..\common.props" />
+  <ItemGroup>
+    <PackageReference Include="Volo.Abp.Autofac" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.AspNetCore.Serilog" Version="10.3.0" />
+    <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
+    <PackageReference Include="Serilog.Sinks.Async" Version="2.1.0" />
+    <PackageReference Include="Volo.Abp.Swashbuckle" Version="10.3.0" />
+    <PackageReference Include="Microsoft.OpenApi" Version="2.7.5" />
+    <!-- Pulled in by ABP text templating; versions before 7.5.1 have a known advisory (GHSA-q6rr-fm2g-g5x8). -->
+    <PackageReference Include="Scriban" Version="7.5.1" />
+    <PackageReference Include="Volo.Abp.EntityFrameworkCore.PostgreSql" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.BlobStoring.FileSystem" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.EventBus.RabbitMQ" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.AuditLogging.EntityFrameworkCore" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.Identity.Application" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.Identity.AspNetCore" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.Identity.EntityFrameworkCore" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.Identity.HttpApi" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.Account.Application" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.Account.HttpApi" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.OpenIddict.AspNetCore" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.OpenIddict.EntityFrameworkCore" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.PermissionManagement.Application" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.PermissionManagement.Domain.Identity" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.PermissionManagement.Domain.OpenIddict" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.PermissionManagement.EntityFrameworkCore" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.PermissionManagement.HttpApi" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.SettingManagement.EntityFrameworkCore" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.TenantManagement.Application" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.TenantManagement.EntityFrameworkCore" Version="10.3.0" />
+    <PackageReference Include="Volo.Abp.TenantManagement.HttpApi" Version="10.3.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.2">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Embarance.HttpApi\Embarance.HttpApi.csproj" />
+    <ProjectReference Include="..\..\src\Embarance.Application\Embarance.Application.csproj" />
+    <ProjectReference Include="..\..\src\Embarance.EntityFrameworkCore\Embarance.EntityFrameworkCore.csproj" />
+  </ItemGroup>
+</Project>

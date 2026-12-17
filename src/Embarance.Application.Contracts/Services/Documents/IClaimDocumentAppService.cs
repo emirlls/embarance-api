@@ -1,0 +1,24 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Embarance.Dtos.Documents;
+using Volo.Abp.Application.Dtos;
+using Volo.Abp.Application.Services;
+using Volo.Abp.Content;
+
+namespace Embarance.Services.Documents;
+
+public interface IClaimDocumentAppService : IApplicationService
+{
+    Task<ClaimDocumentDto> UploadAsync(Guid claimId, UploadClaimDocumentDto input, CancellationToken cancellationToken = default);
+    Task<ClaimDocumentDto> UploadVersionAsync(Guid id, UploadDocumentVersionDto input, CancellationToken cancellationToken = default);
+    Task<ListResultDto<ClaimDocumentDto>> GetListAsync(Guid claimId, CancellationToken cancellationToken = default);
+    Task<ClaimDocumentDto> GetAsync(Guid id, CancellationToken cancellationToken = default);
+
+    /// <summary>The original file of a version; the current version when <paramref name="versionNumber"/> is omitted.</summary>
+    Task<IRemoteStreamContent> DownloadAsync(Guid id, int? versionNumber, CancellationToken cancellationToken = default);
+
+    Task<ClaimDocumentDto> ChangeCategoryAsync(Guid id, ChangeDocumentCategoryDto input, CancellationToken cancellationToken = default);
+    Task<ClaimDocumentDto> RejectAsync(Guid id, RejectDocumentDto input, CancellationToken cancellationToken = default);
+    Task<ClaimDocumentDto> ArchiveAsync(Guid id, CancellationToken cancellationToken = default);
+}
