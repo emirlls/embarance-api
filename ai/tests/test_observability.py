@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import create_app
-from app.observability import JsonLogFormatter
+from app.observability import JsonLogFormatter, configure_logging
 from tests import samples
 from tests.fakes import FakeOcrEngine
 
@@ -84,3 +84,33 @@ def test_formatter_includes_the_exception_type():
     line = json.loads(JsonLogFormatter().format(record))
     assert line["message"] == "failed"
     assert "ValueError" in line["exception"]
+
+
+def test_server_logs_go_through_the_json_handler():
+    server_logger = logging.getLogger("uvicorn")
+    server_logger.handlers[:] = [logging.StreamHandler()]
+    server_logger.propagate = False
+
+    configure_logging()
+
+    assert server_logger.handlers == []
+    assert server_logger.propagate is True
+    root_handlers = logging.getLogger().handlers
+    assert len(root_handlers) == 1 and isinstance(root_handlers[0].formatter, JsonLogFormatter)
+
+
+def test_model_health_polls_are_not_logged_at_info():
+    configure_logging()
+
+    assert not logging.getLogger("httpx").isEnabledFor(logging.INFO)
+    assert logging.getLogger("httpx").isEnabledFor(logging.WARNING)
+
+
+def test_the_disabled_access_log_stays_disabled():
+    access_logger = logging.getLogger("uvicorn.access")
+    access_logger.handlers.clear()
+    access_logger.propagate = False
+
+    configure_logging()
+
+    assert access_logger.propagate is False
