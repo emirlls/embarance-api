@@ -7,12 +7,23 @@ using Embarance.Analysis;
 using Embarance.Enums;
 using Embarance.Processing;
 using Volo.Abp.DependencyInjection;
+using Volo.Abp.Tracing;
 
 namespace Embarance.Fakes;
 
 /// <summary>Stands in for the processing service's analysis: queued answers (or errors); a confident accident report by default.</summary>
 public class FakeDocumentAnalyzer : IDocumentAnalyzer, ISingletonDependency
 {
+    private readonly ICorrelationIdProvider _correlationIdProvider;
+
+    public FakeDocumentAnalyzer(ICorrelationIdProvider correlationIdProvider)
+    {
+        _correlationIdProvider = correlationIdProvider;
+    }
+
+    /// <summary>The correlation id each call ran under: what the processing service would receive.</summary>
+    public ConcurrentQueue<string?> CorrelationIds { get; } = new();
+
     private readonly ConcurrentQueue<Func<DocumentAnalysisResult>> _answers = new();
 
     public ConcurrentQueue<DocumentAnalysisInput> Calls { get; } = new();
@@ -26,11 +37,13 @@ public class FakeDocumentAnalyzer : IDocumentAnalyzer, ISingletonDependency
     {
         _answers.Clear();
         Calls.Clear();
+        CorrelationIds.Clear();
     }
 
     public Task<DocumentAnalysisResult> AnalyzeAsync(DocumentAnalysisInput input, CancellationToken cancellationToken)
     {
         Calls.Enqueue(input);
+        CorrelationIds.Enqueue(_correlationIdProvider.Get());
         return Task.FromResult(_answers.TryDequeue(out var answer) ? answer() : Result("AccidentReport", 0.9));
     }
 

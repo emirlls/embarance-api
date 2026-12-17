@@ -19,4 +19,4 @@ RUN pip install --no-cache-dir . \
 # Files are processed in memory and nothing is kept; the service runs unprivileged.
 USER 10001
 EXPOSE 8000
-CMD ["uvicorn", "app.main:build_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-server-header"]
+CMD ["uvicorn", "app.main:build_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-server-header", "--no-access-log"]

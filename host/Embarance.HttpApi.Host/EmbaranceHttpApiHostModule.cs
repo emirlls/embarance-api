@@ -8,6 +8,7 @@ using Embarance.Constants;
 using Embarance.Documents;
 using Embarance.EntityFrameworkCore;
 using Embarance.HealthChecks;
+using Embarance.Observability;
 using Embarance.Security;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Cors;
@@ -161,6 +162,8 @@ public class EmbaranceHttpApiHostModule : AbpModule
         ConfigureSwagger(context);
         ConfigureCors(context, configuration);
         ConfigureHealthChecks(context);
+        context.Services.AddEmbaranceRequestProtection(configuration);
+        context.Services.AddEmbaranceTelemetry(configuration);
     }
 
     private static void ConfigureDatabase(ServiceConfigurationContext context)
@@ -341,6 +344,11 @@ public class EmbaranceHttpApiHostModule : AbpModule
         {
             app.UseForwardedHeaders();
         }
+
+        // After the forwarded headers: the limits are per client address.
+        app.UseEmbaranceRequestProtection();
+        // Before routing and authentication: scrapers have no token; only internal addresses are answered.
+        app.UseEmbaranceMetricsEndpoint();
 
         if (env.IsDevelopment())
         {

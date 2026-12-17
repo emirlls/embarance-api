@@ -5,6 +5,7 @@ using Embarance.Enums;
 using Embarance.Permissions.AuditLogs;
 using Embarance.Permissions.Claims;
 using Embarance.Permissions.Documents;
+using Embarance.Permissions.Reports;
 
 namespace Embarance.Permissions.Roles;
 
@@ -33,7 +34,7 @@ public static class RolePermissionPresets
         DocumentPermissions.Default, DocumentPermissions.Upload, DocumentPermissions.Download,
         DocumentPermissions.Classify, DocumentPermissions.Reject, DocumentPermissions.Archive,
         DocumentPermissions.Reprocess, DocumentPermissions.ViewSensitiveData, DocumentPermissions.ReviewFields,
-        AuditLogPermissions.Default
+        AuditLogPermissions.Default, ReportPermissions.Default
     ];
 
     private static readonly string[] AuditorPermissions =

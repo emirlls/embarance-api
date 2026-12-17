@@ -7,12 +7,23 @@ using System.Threading.Tasks;
 using Embarance.Enums;
 using Embarance.Processing;
 using Volo.Abp.DependencyInjection;
+using Volo.Abp.Tracing;
 
 namespace Embarance.Fakes;
 
 /// <summary>Stands in for the processing service: answers with queued results (or errors), a one-page text by default.</summary>
 public class FakeDocumentTextExtractor : IDocumentTextExtractor, ISingletonDependency
 {
+    private readonly ICorrelationIdProvider _correlationIdProvider;
+
+    public FakeDocumentTextExtractor(ICorrelationIdProvider correlationIdProvider)
+    {
+        _correlationIdProvider = correlationIdProvider;
+    }
+
+    /// <summary>The correlation id each call ran under: what the processing service would receive.</summary>
+    public ConcurrentQueue<string?> CorrelationIds { get; } = new();
+
     private readonly ConcurrentQueue<Func<DocumentTextExtraction>> _answers = new();
 
     public ConcurrentQueue<(string FileName, byte[] Content)> Calls { get; } = new();
@@ -26,6 +37,7 @@ public class FakeDocumentTextExtractor : IDocumentTextExtractor, ISingletonDepen
     {
         _answers.Clear();
         Calls.Clear();
+        CorrelationIds.Clear();
     }
 
     public async Task<DocumentTextExtraction> ExtractAsync(string fileName, Stream content, CancellationToken cancellationToken)
@@ -33,6 +45,7 @@ public class FakeDocumentTextExtractor : IDocumentTextExtractor, ISingletonDepen
         using var buffer = new MemoryStream();
         await content.CopyToAsync(buffer, cancellationToken);
         Calls.Enqueue((fileName, buffer.ToArray()));
+        CorrelationIds.Enqueue(_correlationIdProvider.Get());
         return _answers.TryDequeue(out var answer) ? answer() : OnePage("KAZA TESPIT TUTANAGI");
     }
 

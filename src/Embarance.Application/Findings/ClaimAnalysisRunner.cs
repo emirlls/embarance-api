@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,6 +9,7 @@ using Embarance.Constants;
 using Embarance.Enums;
 using Embarance.Etos;
 using Embarance.Mappings;
+using Embarance.Observability;
 using Embarance.Processing;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -17,6 +19,7 @@ using Volo.Abp.EventBus.Distributed;
 using Volo.Abp.Guids;
 using Volo.Abp.MultiTenancy;
 using Volo.Abp.Timing;
+using Volo.Abp.Tracing;
 using Volo.Abp.Uow;
 
 namespace Embarance.Findings;
@@ -51,6 +54,8 @@ public class ClaimAnalysisRunner : ITransientDependency
     private readonly IDataFilter _dataFilter;
     private readonly IGuidGenerator _guidGenerator;
     private readonly IClock _clock;
+    private readonly PipelineMetrics _metrics;
+    private readonly ICorrelationIdProvider _correlationIdProvider;
 
     public ILogger<ClaimAnalysisRunner> Logger { get; set; } = NullLogger<ClaimAnalysisRunner>.Instance;
 
@@ -66,7 +71,9 @@ public class ClaimAnalysisRunner : ITransientDependency
         ICurrentTenant currentTenant,
         IDataFilter dataFilter,
         IGuidGenerator guidGenerator,
-        IClock clock)
+        IClock clock,
+        PipelineMetrics metrics,
+        ICorrelationIdProvider correlationIdProvider)
     {
         _analysisRepository = analysisRepository;
         _findingRepository = findingRepository;
@@ -80,6 +87,8 @@ public class ClaimAnalysisRunner : ITransientDependency
         _dataFilter = dataFilter;
         _guidGenerator = guidGenerator;
         _clock = clock;
+        _metrics = metrics;
+        _correlationIdProvider = correlationIdProvider;
     }
 
     /// <returns>The number of analyses that were attempted.</returns>
@@ -119,6 +128,14 @@ public class ClaimAnalysisRunner : ITransientDependency
             return false;
         }
 
+        // One run of the analysis, summary call included, under the run's id.
+        var correlationId = run.ToString("N");
+        using var correlation = _correlationIdProvider.Change(correlationId);
+        using var scope = Logger.BeginScope(new Dictionary<string, object?>
+        {
+            ["CorrelationId"] = correlationId, ["TenantId"] = _currentTenant.Id, ["ClaimAnalysisId"] = id
+        });
+        var stopwatch = Stopwatch.StartNew();
         List<ClaimFact>? facts;
         try
         {
@@ -129,6 +146,7 @@ public class ClaimAnalysisRunner : ITransientDependency
             // The attempt is already counted (started in its own transaction): it is retried, then failed for good.
             Logger.LogError(exception, "Claim analysis {AnalysisId} failed.", id);
             await FailAsync(id, run, cancellationToken);
+            _metrics.ClaimAnalysisRan(stopwatch.Elapsed, completed: false);
             return true;
         }
 
@@ -139,6 +157,7 @@ public class ClaimAnalysisRunner : ITransientDependency
 
         var (statements, model, promptVersion, warning) = await SummarizeAsync(id, facts, cancellationToken);
         await CompleteAsync(id, run, statements, model, promptVersion, warning, cancellationToken);
+        _metrics.ClaimAnalysisRan(stopwatch.Elapsed, completed: true);
         return true;
     }
 

@@ -6,6 +6,7 @@ using Embarance.ExceptionHandling;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Shouldly;
+using Volo.Abp.Application.Services;
 using Volo.Abp.Reflection;
 using Xunit;
 
@@ -31,6 +32,20 @@ public class HttpApiContractTests
             .ToList();
 
         unprotected.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void Every_application_service_requires_a_permission()
+    {
+        // The service is the last gate: a controller added later, or a call from a consumer, still meets the check.
+        var services = typeof(EmbaranceApplicationModule).Assembly.GetTypes()
+            .Where(t => t.IsClass && !t.IsAbstract && typeof(IApplicationService).IsAssignableFrom(t))
+            .ToList();
+        services.ShouldNotBeEmpty();
+
+        services.Where(t => t.GetCustomAttribute<AuthorizeAttribute>()?.Policy is null)
+            .Select(t => t.Name)
+            .ShouldBeEmpty();
     }
 
     [Fact]

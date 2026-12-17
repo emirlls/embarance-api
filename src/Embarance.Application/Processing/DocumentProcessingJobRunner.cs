@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using Embarance.Constants;
 using Embarance.Documents;
 using Embarance.Enums;
+using Embarance.Observability;
+using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -14,6 +16,7 @@ using Volo.Abp.DependencyInjection;
 using Volo.Abp.Domain.Entities;
 using Volo.Abp.MultiTenancy;
 using Volo.Abp.Timing;
+using Volo.Abp.Tracing;
 using Volo.Abp.Uow;
 
 namespace Embarance.Processing;
@@ -34,6 +37,8 @@ public class DocumentProcessingJobRunner : ITransientDependency
     private readonly IDataFilter _dataFilter;
     private readonly IClock _clock;
     private readonly DocumentProcessingOptions _options;
+    private readonly PipelineMetrics _metrics;
+    private readonly ICorrelationIdProvider _correlationIdProvider;
 
     public ILogger<DocumentProcessingJobRunner> Logger { get; set; } = NullLogger<DocumentProcessingJobRunner>.Instance;
 
@@ -46,7 +51,9 @@ public class DocumentProcessingJobRunner : ITransientDependency
         ICurrentTenant currentTenant,
         IDataFilter dataFilter,
         IClock clock,
-        IOptions<DocumentProcessingOptions> options
+        IOptions<DocumentProcessingOptions> options,
+        PipelineMetrics metrics,
+        ICorrelationIdProvider correlationIdProvider
     )
     {
         _jobRepository = jobRepository;
@@ -58,6 +65,8 @@ public class DocumentProcessingJobRunner : ITransientDependency
         _dataFilter = dataFilter;
         _clock = clock;
         _options = options.Value;
+        _metrics = metrics;
+        _correlationIdProvider = correlationIdProvider;
     }
 
     /// <returns>The number of jobs that were attempted.</returns>
@@ -98,10 +107,22 @@ public class DocumentProcessingJobRunner : ITransientDependency
             return false;
         }
 
-        var (item, stage) = started.Value;
+        var (item, stage, waited) = started.Value;
+        // Every stage of a document version runs under the version's id: its calls and logs read as one chain.
+        var correlationId = item.DocumentVersionId.ToString("N");
+        using var correlation = _correlationIdProvider.Change(correlationId);
+        using var scope = Logger.BeginScope(new Dictionary<string, object?>
+        {
+            ["CorrelationId"] = correlationId,
+            ["TenantId"] = _currentTenant.Id,
+            ["DocumentId"] = item.ClaimDocumentId,
+            ["ProcessingJobId"] = jobId
+        });
+        _metrics.StageWaited(stage, waited);
         ProcessingCompletion? completion = null;
         string? errorCode = null;
         var isTransient = false;
+        var stopwatch = Stopwatch.StartNew();
         try
         {
             completion = await _steps[stage].RunAsync(item, cancellationToken);
@@ -116,6 +137,12 @@ public class DocumentProcessingJobRunner : ITransientDependency
         {
             (errorCode, isTransient) = (ProcessingConstants.ErrorCodes.Unexpected, true);
             Logger.LogError(exception, "{Stage} of job {JobId} failed unexpectedly.", stage, jobId);
+        }
+
+        _metrics.StageRan(stage, stopwatch.Elapsed, succeeded: completion is not null);
+        if (errorCode is not null)
+        {
+            _metrics.StageFailed(stage, errorCode, isTransient);
         }
 
         try
@@ -135,7 +162,7 @@ public class DocumentProcessingJobRunner : ITransientDependency
     }
 
     /// <returns>What the job works on, or <c>null</c> when there is nothing to run.</returns>
-    private async Task<(ProcessingWorkItem Item, ProcessingStage Stage)?> StartAsync(Guid jobId, CancellationToken cancellationToken)
+    private async Task<(ProcessingWorkItem Item, ProcessingStage Stage, TimeSpan Waited)?> StartAsync(Guid jobId, CancellationToken cancellationToken)
     {
         try
         {
@@ -144,7 +171,8 @@ public class DocumentProcessingJobRunner : ITransientDependency
             var document = await _documentRepository.FindAsync(job.ClaimDocumentId, includeDetails: true, cancellationToken);
             var now = _clock.Now;
 
-            (ProcessingWorkItem, ProcessingStage)? work = null;
+            (ProcessingWorkItem, ProcessingStage, TimeSpan)? work = null;
+            var dueAt = job.Status == ProcessingJobStatus.Running ? job.LeaseExpiresAt ?? now : job.NextAttemptAt;
             if (!job.Start(now))
             {
                 // Not due any more (another worker took it), or it was interrupted on its last attempt.
@@ -162,7 +190,7 @@ public class DocumentProcessingJobRunner : ITransientDependency
                 document.MarkProcessing(job.DocumentVersionId);
                 var version = document.CurrentVersion;
                 work = (new ProcessingWorkItem(job.Id, document.Id, version.Id, version.StorageKey, version.FileName,
-                    document.IsCategoryConfirmed ? document.Category : null), job.Stage);
+                    document.IsCategoryConfirmed ? document.Category : null), job.Stage, now - dueAt);
             }
 
             await _jobRepository.UpdateAsync(job, cancellationToken: cancellationToken);

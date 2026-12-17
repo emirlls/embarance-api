@@ -34,6 +34,8 @@
     "Permission:Embarance.Claims.ManageRequirements": "Manage required documents",
     "Permission:Embarance.AuditLogs": "Audit logs",
     "Permission:Embarance.AuditLogs.Default": "View audit logs",
+    "Permission:Embarance.Reports": "Reports",
+    "Permission:Embarance.Reports.Default": "View pilot measures",
     "Embarance:Document:NotInReview": "The document is not in review.",
     "Embarance:Document:ReviewIncomplete": "Decide on these fields to complete the review: {fields}.",
     "Embarance:Finding:NotFound": "Finding not found.",
