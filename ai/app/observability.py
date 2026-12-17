@@ -52,6 +52,9 @@ def endpoint_of(request: Request) -> str | None:
     return OTHER_ENDPOINT
 
 
+SERVER_LOGGERS = ("uvicorn", "uvicorn.error")
+
+
 class JsonLogFormatter(logging.Formatter):
     """One JSON object per line; request fields come from the record's extras."""
 
@@ -79,3 +82,10 @@ def configure_logging() -> None:
     root = logging.getLogger()
     root.handlers[:] = [handler]
     root.setLevel(logging.INFO)
+    # The server configures its own plain-text handlers before the app is built; route its records through ours.
+    for name in SERVER_LOGGERS:
+        server_logger = logging.getLogger(name)
+        server_logger.handlers.clear()
+        server_logger.propagate = True
+    # The model client logs every health poll at INFO; keep only its warnings and errors.
+    logging.getLogger("httpx").setLevel(logging.WARNING)

@@ -101,7 +101,7 @@ services:
       dockerfile: Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
-      ConnectionStrings__Default: Host=postgres;Port=5432;Database=embarance;Username=embarance;Password=${POSTGRES_PASSWORD}
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=embarance;Username=embarance;Password=${POSTGRES_PASSWORD};GSS Encryption Mode=Disable
       Database__MigrateOnStartup: ${DATABASE_MIGRATE_ON_STARTUP:-true}
       App__CorsOrigins: ${CORS_ORIGINS:-http://localhost:5173}
       App__BehindReverseProxy: ${BEHIND_REVERSE_PROXY:-false}

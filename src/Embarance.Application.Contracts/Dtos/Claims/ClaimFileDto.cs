@@ -18,4 +18,10 @@ public class ClaimFileDto : EntityDto<Guid>
     public DateTime? SlaDueAt { get; set; }
     public Guid? AssignedUserId { get; set; }
     public DateTime CreationTime { get; set; }
+
+    /// <summary>Required documents the claim still lacks (open missing-document findings).</summary>
+    public int MissingDocumentCount { get; set; }
+
+    /// <summary>A document waits for review or an inconsistency or unreadable document finding is open.</summary>
+    public bool NeedsReview { get; set; }
 }

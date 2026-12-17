@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Embarance.Access;
 using Embarance.Claims;
 using Embarance.Constants;
+using Embarance.Dashboard;
 using Embarance.Dtos.Claims;
 using Embarance.Mappings;
 using Embarance.Permissions.Claims;
@@ -22,18 +24,21 @@ public class ClaimFileAppService : EmbaranceAppService, IClaimFileAppService
     private readonly ClaimFileManager _claimFileManager;
     private readonly ClaimAccessGuard _accessGuard;
     private readonly ClaimTimeline _timeline;
+    private readonly IClaimOverviewReader _overviewReader;
 
     public ClaimFileAppService(
         IClaimFileRepository claimFileRepository,
         ClaimFileManager claimFileManager,
         ClaimAccessGuard accessGuard,
-        ClaimTimeline timeline
+        ClaimTimeline timeline,
+        IClaimOverviewReader overviewReader
     )
     {
         _claimFileRepository = claimFileRepository;
         _claimFileManager = claimFileManager;
         _accessGuard = accessGuard;
         _timeline = timeline;
+        _overviewReader = overviewReader;
     }
 
     public async Task<PagedResultDto<ClaimFileDto>> GetListAsync(ClaimFileListInput input, CancellationToken cancellationToken = default)
@@ -44,7 +49,15 @@ public class ClaimFileAppService : EmbaranceAppService, IClaimFileAppService
 
         var totalCount = await _claimFileRepository.GetCountAsync(filter, cancellationToken);
         var claims = await _claimFileRepository.GetPagedListAsync(filter, sorting, input.SkipCount, input.MaxResultCount, cancellationToken);
-        return new PagedResultDto<ClaimFileDto>(totalCount, claims.Select(c => c.ToDto()).ToList());
+        var indicators = await _overviewReader.GetIndicatorsAsync(claims.Select(c => c.Id).ToList(), cancellationToken);
+        return new PagedResultDto<ClaimFileDto>(totalCount, claims.Select(c =>
+        {
+            var dto = c.ToDto();
+            var indicator = indicators.GetValueOrDefault(c.Id, ClaimIndicators.None);
+            dto.MissingDocumentCount = indicator.MissingDocuments;
+            dto.NeedsReview = indicator.NeedsReview;
+            return dto;
+        }).ToList());
     }
 
     public async Task<ClaimFileDetailDto> GetAsync(Guid id, CancellationToken cancellationToken = default)

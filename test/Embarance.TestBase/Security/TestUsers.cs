@@ -18,7 +18,9 @@ public static class TestUsers
     public static readonly TestUser Auditor = new(Guid.Parse("a0000000-0000-0000-0000-000000000004"), TenantA, "hakan", EmbaranceRole.Auditor);
     public static readonly TestUser OtherTenantManager = new(Guid.Parse("b0000000-0000-0000-0000-000000000001"), TenantB, "elif", EmbaranceRole.ClaimsManager);
 
-    public static readonly IReadOnlyList<TestUser> All = [Manager, Adjuster, Operator, Auditor, OtherTenantManager];
+    public static readonly TestUser OtherTenantAuditor = new(Guid.Parse("b0000000-0000-0000-0000-000000000002"), TenantB, "deniz", EmbaranceRole.Auditor);
+
+    public static readonly IReadOnlyList<TestUser> All = [Manager, Adjuster, Operator, Auditor, OtherTenantManager, OtherTenantAuditor];
 }
 
 public sealed record TestUser(Guid Id, Guid TenantId, string UserName, EmbaranceRole Role)
