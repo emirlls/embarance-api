@@ -12,6 +12,7 @@
     "Embarance:Document:FileTooLarge": "The file may be at most {maxSizeInMegabytes} MB.",
     "Embarance:Document:DuplicateVersion": "This file has already been uploaded as a version of the document.",
     "Embarance:Document:NotEditable": "A rejected or archived document cannot be changed.",
+    "Embarance:Document:ProcessingInProgress": "The document is already being processed.",
     "Permission:Embarance.Claims": "Claim files",
     "Permission:Embarance.Claims.Default": "View claim files",
     "Permission:Embarance.Claims.ViewAll": "See all claim files",
@@ -26,6 +27,7 @@
     "Permission:Embarance.Documents.Classify": "Correct document type",
     "Permission:Embarance.Documents.Reject": "Reject documents",
     "Permission:Embarance.Documents.Archive": "Archive documents",
+    "Permission:Embarance.Documents.Reprocess": "Reprocess documents",
     "Permission:Embarance.AuditLogs": "Audit logs",
     "Permission:Embarance.AuditLogs.Default": "View audit logs"
   }

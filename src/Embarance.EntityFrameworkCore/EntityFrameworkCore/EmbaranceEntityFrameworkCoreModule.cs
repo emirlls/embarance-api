@@ -2,6 +2,8 @@ using Embarance.Claims;
 using Embarance.Documents;
 using Embarance.Repositories.Claims;
 using Embarance.Repositories.Documents;
+using Embarance.Processing;
+using Embarance.Repositories.Processing;
 using Microsoft.Extensions.DependencyInjection;
 using Volo.Abp.EntityFrameworkCore;
 using Volo.Abp.Modularity;
@@ -21,6 +23,8 @@ public class EmbaranceEntityFrameworkCoreModule : AbpModule
             options.AddRepository<ClaimFile, EfCoreClaimFileRepository>();
             options.AddRepository<ClaimNumberSequence, EfCoreClaimNumberSequenceRepository>();
             options.AddRepository<ClaimDocument, EfCoreClaimDocumentRepository>();
+            options.AddRepository<DocumentProcessingJob, EfCoreDocumentProcessingJobRepository>();
+            options.AddRepository<DocumentPage, EfCoreDocumentPageRepository>();
         });
     }
 }

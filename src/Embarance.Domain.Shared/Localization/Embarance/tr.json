@@ -12,6 +12,7 @@
     "Embarance:Document:FileTooLarge": "Dosya en fazla {maxSizeInMegabytes} MB olabilir.",
     "Embarance:Document:DuplicateVersion": "Bu dosya belgenin bir sürümü olarak zaten yüklenmiş.",
     "Embarance:Document:NotEditable": "Reddedilmiş veya arşivlenmiş belge değiştirilemez.",
+    "Embarance:Document:ProcessingInProgress": "Belge zaten işleniyor.",
     "Permission:Embarance.Claims": "Hasar dosyaları",
     "Permission:Embarance.Claims.Default": "Hasar dosyalarını görüntüleme",
     "Permission:Embarance.Claims.ViewAll": "Tüm dosyaları görme",
@@ -26,6 +27,7 @@
     "Permission:Embarance.Documents.Classify": "Belge türünü düzeltme",
     "Permission:Embarance.Documents.Reject": "Belge reddetme",
     "Permission:Embarance.Documents.Archive": "Belge arşivleme",
+    "Permission:Embarance.Documents.Reprocess": "Belgeyi yeniden işleme",
     "Permission:Embarance.AuditLogs": "Denetim kayıtları",
     "Permission:Embarance.AuditLogs.Default": "Denetim kayıtlarını görüntüleme"
   }

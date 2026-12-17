@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -8,6 +9,7 @@ using Embarance.Documents;
 using Embarance.Dtos.Documents;
 using Embarance.Mappings;
 using Embarance.Permissions.Documents;
+using Embarance.Processing;
 using Microsoft.AspNetCore.Authorization;
 using Volo.Abp;
 using Volo.Abp.Application.Dtos;
@@ -21,16 +23,25 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
     private readonly IClaimDocumentRepository _documentRepository;
     private readonly ClaimDocumentManager _documentManager;
     private readonly ClaimAccessGuard _accessGuard;
+    private readonly IDocumentProcessingJobRepository _jobRepository;
+    private readonly IDocumentPageRepository _pageRepository;
+    private readonly DocumentProcessingManager _processingManager;
 
     public ClaimDocumentAppService(
         IClaimDocumentRepository documentRepository,
         ClaimDocumentManager documentManager,
-        ClaimAccessGuard accessGuard
+        ClaimAccessGuard accessGuard,
+        IDocumentProcessingJobRepository jobRepository,
+        IDocumentPageRepository pageRepository,
+        DocumentProcessingManager processingManager
     )
     {
         _documentRepository = documentRepository;
         _documentManager = documentManager;
         _accessGuard = accessGuard;
+        _jobRepository = jobRepository;
+        _pageRepository = pageRepository;
+        _processingManager = processingManager;
     }
 
     [Authorize(DocumentPermissions.Upload)]
@@ -58,19 +69,38 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
     {
         var claim = await _accessGuard.GetClaimAsync(claimId, cancellationToken);
         var documents = await _documentRepository.GetListByClaimAsync(claim.Id, cancellationToken);
-        return new ListResultDto<ClaimDocumentDto>(documents.Select(d => d.ToDto()).ToList());
+        var jobs = await _jobRepository.GetLatestByDocumentsAsync(documents.Select(d => d.Id).ToList(), cancellationToken);
+        return new ListResultDto<ClaimDocumentDto>(documents.Select(d => d.ToDto(jobs.GetValueOrDefault(d.Id))).ToList());
     }
 
     public async Task<ClaimDocumentDto> GetAsync(Guid id, CancellationToken cancellationToken = default)
-        => (await _accessGuard.GetDocumentAsync(id, cancellationToken)).Document.ToDto();
+    {
+        var (document, _) = await _accessGuard.GetDocumentAsync(id, cancellationToken);
+        return await ToDtoAsync(document, cancellationToken);
+    }
+
+    public async Task<ListResultDto<DocumentPageDto>> GetPagesAsync(Guid id, int? versionNumber, CancellationToken cancellationToken = default)
+    {
+        var (document, _) = await _accessGuard.GetDocumentAsync(id, cancellationToken);
+        var version = FindVersion(document, versionNumber);
+        var pages = await _pageRepository.GetListByVersionAsync(version.Id, cancellationToken);
+        return new ListResultDto<DocumentPageDto>(pages.Select(p => p.ToDto()).ToList());
+    }
+
+    [Authorize(DocumentPermissions.Reprocess)]
+    public async Task<ClaimDocumentDto> ReprocessAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var (document, _) = await _accessGuard.GetDocumentAsync(id, cancellationToken);
+        var job = await _processingManager.ReprocessAsync(document, cancellationToken);
+        await _documentRepository.UpdateAsync(document, autoSave: true, cancellationToken);
+        return document.ToDto(job);
+    }
 
     [Authorize(DocumentPermissions.Download)]
     public async Task<IRemoteStreamContent> DownloadAsync(Guid id, int? versionNumber, CancellationToken cancellationToken = default)
     {
         var (document, _) = await _accessGuard.GetDocumentAsync(id, cancellationToken);
-        var number = versionNumber ?? document.CurrentVersionNumber;
-        var version = document.Versions.FirstOrDefault(v => v.VersionNumber == number)
-                      ?? throw new BusinessException(ExceptionCodes.Document.NotFound);
+        var version = FindVersion(document, versionNumber);
 
         var stream = await _documentManager.GetContentAsync(version, cancellationToken);
         return new RemoteStreamContent(stream, version.FileName, version.ContentType, version.SizeInBytes);
@@ -82,7 +112,7 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
         var (document, _) = await _accessGuard.GetDocumentAsync(id, cancellationToken);
         document.ChangeCategory(input.Category);
         await _documentRepository.UpdateAsync(document, autoSave: true, cancellationToken);
-        return document.ToDto();
+        return await ToDtoAsync(document, cancellationToken);
     }
 
     [Authorize(DocumentPermissions.Reject)]
@@ -91,7 +121,7 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
         var (document, _) = await _accessGuard.GetDocumentAsync(id, cancellationToken);
         document.Reject(input.Reason);
         await _documentRepository.UpdateAsync(document, autoSave: true, cancellationToken);
-        return document.ToDto();
+        return await ToDtoAsync(document, cancellationToken);
     }
 
     [Authorize(DocumentPermissions.Archive)]
@@ -100,7 +130,20 @@ public class ClaimDocumentAppService : EmbaranceAppService, IClaimDocumentAppSer
         var (document, _) = await _accessGuard.GetDocumentAsync(id, cancellationToken);
         document.Archive();
         await _documentRepository.UpdateAsync(document, autoSave: true, cancellationToken);
-        return document.ToDto();
+        return await ToDtoAsync(document, cancellationToken);
+    }
+
+    private async Task<ClaimDocumentDto> ToDtoAsync(ClaimDocument document, CancellationToken cancellationToken)
+    {
+        var jobs = await _jobRepository.GetLatestByDocumentsAsync([document.Id], cancellationToken);
+        return document.ToDto(jobs.GetValueOrDefault(document.Id));
+    }
+
+    private static DocumentVersion FindVersion(ClaimDocument document, int? versionNumber)
+    {
+        var number = versionNumber ?? document.CurrentVersionNumber;
+        return document.Versions.FirstOrDefault(v => v.VersionNumber == number)
+               ?? throw new BusinessException(ExceptionCodes.Document.NotFound);
     }
 
     /// <summary>Reads at most one byte over the limit, so an oversized upload is rejected without buffering it whole.</summary>

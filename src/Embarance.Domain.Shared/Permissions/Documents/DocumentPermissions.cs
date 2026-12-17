@@ -16,4 +16,7 @@ public static class DocumentPermissions
 
     public const string Reject = $"{GroupName}.{PermissionTypes.Reject}";
     public const string Archive = $"{GroupName}.{PermissionTypes.Archive}";
+
+    /// <summary>Run text extraction again, e.g. after a failure.</summary>
+    public const string Reprocess = $"{GroupName}.{PermissionTypes.Reprocess}";
 }

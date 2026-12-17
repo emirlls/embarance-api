@@ -23,6 +23,7 @@ public static class EmbaranceHttpStatusCodes
         [ExceptionCodes.Claim.Closed] = HttpStatusCode.Conflict,
         [ExceptionCodes.Document.DuplicateVersion] = HttpStatusCode.Conflict,
         [ExceptionCodes.Document.NotEditable] = HttpStatusCode.Conflict,
+        [ExceptionCodes.Document.ProcessingInProgress] = HttpStatusCode.Conflict,
 
         // Files the platform does not accept.
         [ExceptionCodes.Document.UnsupportedFileType] = HttpStatusCode.UnsupportedMediaType,

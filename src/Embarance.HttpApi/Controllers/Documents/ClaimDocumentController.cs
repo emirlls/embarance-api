@@ -69,6 +69,18 @@ public class ClaimDocumentController : EmbaranceController, IClaimDocumentAppSer
     public Task<ClaimDocumentDto> RejectAsync(Guid id, [FromBody] RejectDocumentDto input, CancellationToken cancellationToken = default)
         => _documentAppService.RejectAsync(id, input, cancellationToken);
 
+    /// <summary>The extracted page texts (with OCR line positions) of a version; the current one by default.</summary>
+    [HttpGet("documents/{id:guid}/pages")]
+    [Authorize(DocumentPermissions.Default)]
+    public Task<ListResultDto<DocumentPageDto>> GetPagesAsync(Guid id, [FromQuery] int? versionNumber, CancellationToken cancellationToken = default)
+        => _documentAppService.GetPagesAsync(id, versionNumber, cancellationToken);
+
+    /// <summary>Runs text extraction of the current version again (e.g. after a failure).</summary>
+    [HttpPost("documents/{id:guid}/reprocess")]
+    [Authorize(DocumentPermissions.Reprocess)]
+    public Task<ClaimDocumentDto> ReprocessAsync(Guid id, CancellationToken cancellationToken = default)
+        => _documentAppService.ReprocessAsync(id, cancellationToken);
+
     [HttpPost("documents/{id:guid}/archive")]
     [Authorize(DocumentPermissions.Archive)]
     public Task<ClaimDocumentDto> ArchiveAsync(Guid id, CancellationToken cancellationToken = default)

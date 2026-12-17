@@ -26,5 +26,6 @@ public static class ExceptionCodes
         public const string FileTooLarge = $"{Namespace}:Document:FileTooLarge";
         public const string DuplicateVersion = $"{Namespace}:Document:DuplicateVersion";
         public const string NotEditable = $"{Namespace}:Document:NotEditable";
+        public const string ProcessingInProgress = $"{Namespace}:Document:ProcessingInProgress";
     }
 }
