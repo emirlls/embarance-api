@@ -30,6 +30,8 @@ public static class InMemoryAccounts
             .Returns(call => accounts.FirstOrDefault(u => u.NormalizedUserName == call.ArgAt<string>(0)));
         repository.FindByNormalizedEmailAsync(Arg.Any<string>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(call => accounts.FirstOrDefault(u => u.NormalizedEmail == call.ArgAt<string>(0)));
+        repository.GetListByNormalizedRoleNameAsync("ADMIN", Arg.Any<bool>(), Arg.Any<CancellationToken>())
+            .Returns(_ => accounts.Where(u => u.Id == TestUsers.PlatformAdmin.Id).ToList());
         repository.InsertAsync(Arg.Any<IdentityUser>(), Arg.Any<bool>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {

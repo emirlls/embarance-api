@@ -52,6 +52,22 @@ public class OrganizationMemberTenantResolveContributorTests : EmbaranceApplicat
     }
 
     [Fact]
+    public async Task The_platform_admin_opens_any_organization_of_the_platform()
+    {
+        var context = await ResolveAsync(TestUsers.PlatformAdmin, TestUsers.TenantB.ToString());
+
+        context.TenantIdOrName.ShouldBe(TestUsers.TenantB.ToString());
+    }
+
+    [Fact]
+    public async Task The_platform_admin_stays_on_the_platform_side_for_an_organization_that_does_not_exist()
+    {
+        var context = await ResolveAsync(TestUsers.PlatformAdmin, Guid.NewGuid().ToString());
+
+        (context.TenantIdOrName, context.Handled).ShouldBe(((string?)null, true));
+    }
+
+    [Fact]
     public async Task Visitors_are_left_to_the_other_resolvers()
     {
         var context = await ResolveAsync(null, TestUsers.TenantA.ToString());

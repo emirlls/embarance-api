@@ -118,4 +118,19 @@ public class HttpApiContractTests
         EmbaranceHttpStatusCodes.All[ExceptionCodes.Document.UnsupportedFileType].ShouldBe(HttpStatusCode.UnsupportedMediaType);
         EmbaranceHttpStatusCodes.All[ExceptionCodes.Document.FileTooLarge].ShouldBe(HttpStatusCode.RequestEntityTooLarge);
     }
+
+    [Fact]
+    public void Every_application_service_is_reachable_over_http()
+    {
+        // Controllers are written by hand; a service without one has no endpoint at all.
+        var services = typeof(Services.Platform.IPlatformUserAppService).Assembly.GetTypes()
+            .Where(t => t.IsInterface && typeof(IApplicationService).IsAssignableFrom(t))
+            .ToList();
+        var exposed = HttpApiAssembly.GetTypes()
+            .Where(t => typeof(ControllerBase).IsAssignableFrom(t))
+            .SelectMany(t => t.GetInterfaces())
+            .ToHashSet();
+
+        services.Where(s => !exposed.Contains(s)).Select(s => s.Name).ShouldBeEmpty();
+    }
 }

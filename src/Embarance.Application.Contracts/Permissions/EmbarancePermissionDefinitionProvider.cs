@@ -53,6 +53,12 @@ public class EmbarancePermissionDefinitionProvider : PermissionDefinitionProvide
 
         var platform = context.AddGroup(PlatformPermissions.GroupName, L(PlatformPermissions.GroupName));
         platform.AddPermission(PlatformPermissions.Settings, L(PlatformPermissions.Settings), MultiTenancySides.Host);
+        platform.AddPermission(PlatformPermissions.Overview, L(PlatformPermissions.Overview), MultiTenancySides.Host);
+        platform.AddPermission(PlatformPermissions.Organizations, L(PlatformPermissions.Organizations), MultiTenancySides.Host);
+        platform.AddPermission(PlatformPermissions.Users, L(PlatformPermissions.Users), MultiTenancySides.Host)
+            .AddChild(PlatformPermissions.UsersManage, L(PlatformPermissions.UsersManage), MultiTenancySides.Host);
+        platform.AddPermission(PlatformPermissions.Analytics, L(PlatformPermissions.Analytics), MultiTenancySides.Host);
+        platform.AddPermission(PlatformPermissions.VisitOrganizations, L(PlatformPermissions.VisitOrganizations), MultiTenancySides.Host);
     }
 
     private static PermissionDefinition Add(PermissionGroupDefinition group, string name)

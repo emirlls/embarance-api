@@ -90,6 +90,15 @@
     "Role:ClaimsManager": "Claims manager",
     "Role:ClaimsAdjuster": "Claims adjuster",
     "Role:DocumentOperator": "Document operator",
-    "Role:Auditor": "Auditor"
+    "Role:Auditor": "Auditor",
+    "Embarance:Account:EmailNotRegistered": "No account uses this e-mail address.",
+    "Embarance:Account:ResetLinkRecentlySent": "A link was sent to this address a short while ago. Check your inbox or try again in a few minutes.",
+    "Permission:Embarance.Platform.Overview": "Platform overview",
+    "Permission:Embarance.Platform.Organizations": "Organizations",
+    "Permission:Embarance.Platform.Users": "Users",
+    "Permission:Embarance.Platform.Users.Manage": "Disable accounts",
+    "Permission:Embarance.Platform.Analytics": "Platform analytics",
+    "Permission:Embarance.Platform.VisitOrganizations": "View organizations",
+    "Embarance:Platform:CannotDisableSelf": "You cannot disable your own account."
   }
 }

@@ -20,6 +20,16 @@ public interface IPlatformAccountDirectory
     /// <exception cref="Volo.Abp.BusinessException">The user name or the e-mail address is someone else's.</exception>
     /// <exception cref="AbpIdentityResultException">An identity rule (password, user name characters) is broken.</exception>
     Task<IdentityUser> CreateAsync(NewAccount account);
+
+    /// <summary>Every account of the platform. The platform has hundreds of accounts, not millions.</summary>
+    Task<List<IdentityUser>> GetAllAsync();
+
+    /// <summary>The accounts with the platform administrator role.</summary>
+    Task<HashSet<Guid>> GetPlatformAdminIdsAsync();
+
+    /// <summary>Enables or disables signing in; a disabled account keeps its memberships.</summary>
+    /// <exception cref="Volo.Abp.Domain.Entities.EntityNotFoundException">There is no such account.</exception>
+    Task SetActiveAsync(Guid id, bool isActive);
 }
 
 public sealed record NewAccount(string UserName, string Email, string Password, string? Name = null, string? Surname = null);

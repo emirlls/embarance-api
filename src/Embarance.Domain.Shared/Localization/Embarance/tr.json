@@ -90,6 +90,15 @@
     "Role:ClaimsManager": "Hasar yöneticisi",
     "Role:ClaimsAdjuster": "Hasar uzmanı",
     "Role:DocumentOperator": "Belge operatörü",
-    "Role:Auditor": "Denetçi"
+    "Role:Auditor": "Denetçi",
+    "Embarance:Account:EmailNotRegistered": "Bu e-posta adresiyle kayıtlı hesap yok.",
+    "Embarance:Account:ResetLinkRecentlySent": "Bu adrese kısa süre önce bir bağlantı gönderildi. Gelen kutunuza bakın ya da birkaç dakika sonra tekrar deneyin.",
+    "Permission:Embarance.Platform.Overview": "Platform genel bakışı",
+    "Permission:Embarance.Platform.Organizations": "Kurumlar",
+    "Permission:Embarance.Platform.Users": "Kullanıcılar",
+    "Permission:Embarance.Platform.Users.Manage": "Hesapları devre dışı bırakma",
+    "Permission:Embarance.Platform.Analytics": "Platform analizleri",
+    "Permission:Embarance.Platform.VisitOrganizations": "Kurumları görüntüleme",
+    "Embarance:Platform:CannotDisableSelf": "Kendi hesabınızı devre dışı bırakamazsınız."
   }
 }
