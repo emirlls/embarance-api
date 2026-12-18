@@ -20,6 +20,7 @@ public class MemberTests : EmbaranceApplicationTestBase
 {
     private IMemberAppService Members => GetRequiredService<IMemberAppService>();
     private RecordingPermissionGrantor Grants => GetRequiredService<RecordingPermissionGrantor>();
+    private RecordingMemberMailer Mails => GetRequiredService<RecordingMemberMailer>();
 
     private async Task<MemberDto> MemberOfAsync(TestUser user)
         => (await Members.GetListAsync(new MemberListInput { MaxResultCount = 100 })).Items.Single(m => m.UserId == user.Id);
@@ -73,6 +74,37 @@ public class MemberTests : EmbaranceApplicationTestBase
         using (LoginAs(TestUsers.OtherTenantAdmin))
         {
             (await MemberOfAsync(TestUsers.OtherTenantManager)).Role.ShouldBe(EmbaranceRole.ClaimsManager);
+        }
+    }
+
+    [Fact]
+    public async Task A_new_account_is_welcomed_by_e_mail_with_its_organization_role_and_who_added_it()
+    {
+        using (LoginAs(TestUsers.Admin))
+        {
+            var member = await Members.CreateAccountAsync(new MemberAccountCreateDto
+            {
+                UserName = "selin", Email = "selin@example.test", Password = "Guclu!Parola1", Role = EmbaranceRole.DocumentOperator
+            });
+
+            var welcome = Mails.Sent.ShouldHaveSingleItem();
+            (welcome.UserId, welcome.Email, welcome.UserName, welcome.IsNewAccount).ShouldBe((member.UserId, "selin@example.test", "selin", true));
+            (welcome.OrganizationId, welcome.Role, welcome.AddedBy).ShouldBe((TestUsers.TenantA, EmbaranceRole.DocumentOperator, "emir"));
+        }
+    }
+
+    [Fact]
+    public async Task An_existing_account_is_told_by_e_mail_that_it_joined_and_a_refused_add_sends_nothing()
+    {
+        using (LoginAs(TestUsers.Admin))
+        {
+            await Members.AddAsync(new MemberAddDto { UserNameOrEmail = "elif", Role = EmbaranceRole.Auditor });
+            await Should.ThrowAsync<BusinessException>(() =>
+                Members.AddAsync(new MemberAddDto { UserNameOrEmail = "elif", Role = EmbaranceRole.Auditor }));
+
+            var welcome = Mails.Sent.ShouldHaveSingleItem();
+            (welcome.UserId, welcome.Email, welcome.IsNewAccount, welcome.Role)
+                .ShouldBe((TestUsers.OtherTenantManager.Id, "elif@example.test", false, EmbaranceRole.Auditor));
         }
     }
 

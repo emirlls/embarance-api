@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Embarance.Claims;
 using Embarance.Constants;
 using Embarance.Documents;
+using Embarance.Emailing;
 using Embarance.EntityFrameworkCore;
 using Embarance.HealthChecks;
 using Embarance.Observability;
@@ -19,6 +20,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using Microsoft.OpenApi;
 using OpenIddict.Server.AspNetCore;
@@ -26,6 +28,7 @@ using OpenIddict.Validation.AspNetCore;
 using Volo.Abp;
 using Volo.Abp.Account;
 using Volo.Abp.Application.Dtos;
+using Volo.Abp.AspNetCore.Auditing;
 using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Serilog;
 using Volo.Abp.Auditing;
@@ -41,6 +44,7 @@ using Volo.Abp.EventBus.RabbitMq;
 using Volo.Abp.Identity;
 using Volo.Abp.Identity.AspNetCore;
 using Volo.Abp.Identity.EntityFrameworkCore;
+using Volo.Abp.Emailing;
 using Volo.Abp.Localization;
 using Volo.Abp.Modularity;
 using Volo.Abp.MultiTenancy;
@@ -160,6 +164,7 @@ public class EmbaranceHttpApiHostModule : AbpModule
         ConfigureDocumentStorage(configuration);
         ConfigureEventBus();
         ConfigureAuditing();
+        ConfigureEmailing(context, configuration);
         ConfigureDataProtection(context, configuration);
         ConfigureSwagger(context);
         ConfigureCors(context, configuration);
@@ -267,6 +272,27 @@ public class EmbaranceHttpApiHostModule : AbpModule
             options.EntityHistorySelectors.Add(new NamedTypeSelector("EmbaranceClaims",
                 type => type == typeof(ClaimFile) || type == typeof(ClaimDocument) || type == typeof(DocumentVersion)));
         });
+        // These requests carry a password reset token (and the new password) in their body; an audit entry would keep
+        // a working link in the database.
+        Configure<AbpAspNetCoreAuditingOptions>(options =>
+        {
+            options.IgnoredUrls.Add("/api/account/verify-password-reset-token");
+            options.IgnoredUrls.Add("/api/account/reset-password");
+        });
+    }
+
+    /// <summary>
+    /// Mail links lead to the web client (App:ClientUrl). Without an SMTP host (local development) mails are not sent;
+    /// ABP's null sender logs them instead.
+    /// </summary>
+    private static void ConfigureEmailing(ServiceConfigurationContext context, IConfiguration configuration)
+    {
+        EmbaranceEmailing.Configure(context.Services, configuration["App:ClientUrl"]!);
+        context.Services.Configure<MailSendLimitOptions>(configuration.GetSection("Mail"));
+        if (string.IsNullOrWhiteSpace(configuration["Settings:Abp.Mailing.Smtp.Host"]))
+        {
+            context.Services.Replace(ServiceDescriptor.Singleton<IEmailSender, NullEmailSender>());
+        }
     }
 
     private static void ConfigureDataProtection(ServiceConfigurationContext context, IConfiguration configuration)

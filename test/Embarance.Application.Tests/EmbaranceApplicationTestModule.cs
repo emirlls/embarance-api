@@ -88,6 +88,9 @@ public class EmbaranceApplicationTestModule : AbpModule
         context.Services.Replace(ServiceDescriptor.Singleton(_ => InMemoryAccounts.CreateRepository()));
         context.Services.TryAddSingleton(_ => Substitute.For<IIdentityRoleRepository>().WithNoDefaultRoles());
         context.Services.AddSingleton<RecordingPermissionGrantor>();
+        context.Services.AddSingleton<RecordingMemberMailer>();
+        context.Services.Replace(ServiceDescriptor.Transient<Embarance.Services.Members.IMemberMailer>(provider =>
+            provider.GetRequiredService<RecordingMemberMailer>()));
         context.Services.AddHttpContextAccessor();
         context.Services.Replace(ServiceDescriptor.Transient<Embarance.Identity.IMembershipPermissionGrantor>(provider =>
             provider.GetRequiredService<RecordingPermissionGrantor>()));
