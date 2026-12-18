@@ -25,15 +25,18 @@ public class MemberAppService : EmbaranceAppService, IMemberAppService
     private readonly IOrganizationMembershipRepository _membershipRepository;
     private readonly IPlatformAccountDirectory _accounts;
     private readonly MembershipManager _membershipManager;
+    private readonly IMemberMailer _memberMailer;
 
     public MemberAppService(
         IOrganizationMembershipRepository membershipRepository,
         IPlatformAccountDirectory accounts,
-        MembershipManager membershipManager)
+        MembershipManager membershipManager,
+        IMemberMailer memberMailer)
     {
         _membershipRepository = membershipRepository;
         _accounts = accounts;
         _membershipManager = membershipManager;
+        _memberMailer = memberMailer;
     }
 
     public async Task<PagedResultDto<MemberDto>> GetListAsync(MemberListInput input, CancellationToken cancellationToken = default)
@@ -59,6 +62,7 @@ public class MemberAppService : EmbaranceAppService, IMemberAppService
         EnsureOrganization();
         var account = await _accounts.CreateAsync(new NewAccount(input.UserName, input.Email, input.Password, input.Name, input.Surname));
         var membership = await _membershipManager.AddAsync(account.Id, input.Role, cancellationToken);
+        WelcomeAfterSaving(account, membership, isNewAccount: true);
         return ToDto(membership, account);
     }
 
@@ -69,6 +73,7 @@ public class MemberAppService : EmbaranceAppService, IMemberAppService
         var account = await _accounts.FindAsync(input.UserNameOrEmail)
             ?? throw new BusinessException(ExceptionCodes.Account.NotFound);
         var membership = await _membershipManager.AddAsync(account.Id, input.Role, cancellationToken);
+        WelcomeAfterSaving(account, membership, isNewAccount: false);
         return ToDto(membership, account);
     }
 
@@ -107,6 +112,28 @@ public class MemberAppService : EmbaranceAppService, IMemberAppService
         {
             throw new BusinessException(ExceptionCodes.Tenant.Required);
         }
+    }
+
+    /// <summary>The mail goes out only once the membership is committed, so a failed save never sends one.</summary>
+    private void WelcomeAfterSaving(IdentityUser account, OrganizationMembership membership, bool isNewAccount)
+    {
+        var welcome = new MemberWelcome(
+            account.Id,
+            account.Email,
+            account.UserName,
+            account.Name,
+            CurrentTenant.Name,
+            membership.TenantId!.Value,
+            membership.Role,
+            AddedBy(),
+            isNewAccount);
+        UnitOfWorkManager.Current!.OnCompleted(() => _memberMailer.SendWelcomeAsync(welcome));
+    }
+
+    private string AddedBy()
+    {
+        var fullName = $"{CurrentUser.Name} {CurrentUser.SurName}".Trim();
+        return fullName.Length > 0 ? fullName : CurrentUser.UserName ?? "";
     }
 
     private async Task<OrganizationMembership> GetMembershipAsync(Guid id, CancellationToken cancellationToken)

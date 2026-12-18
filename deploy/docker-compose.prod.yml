@@ -50,6 +50,8 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       App__SelfUrl: https://${API_HOST:?run app-setup.sh first}
       App__CorsOrigins: https://${WEB_HOST:?run app-setup.sh first}
+      # Mail links (password reset, welcome) lead to the web client.
+      App__ClientUrl: https://${WEB_HOST}
       App__BehindReverseProxy: "true"
       AuthServer__Authority: https://${API_HOST}
       AuthServer__RequireHttpsMetadata: "true"
