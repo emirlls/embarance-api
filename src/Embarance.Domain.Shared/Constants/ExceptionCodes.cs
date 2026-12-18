@@ -21,6 +21,13 @@ public static class ExceptionCodes
         public const string UserNameTaken = $"{Namespace}:Account:UserNameTaken";
         public const string EmailTaken = $"{Namespace}:Account:EmailTaken";
         public const string NotFound = $"{Namespace}:Account:NotFound";
+        public const string EmailNotRegistered = $"{Namespace}:Account:EmailNotRegistered";
+        public const string ResetLinkRecentlySent = $"{Namespace}:Account:ResetLinkRecentlySent";
+    }
+
+    public static class Platform
+    {
+        public const string CannotDisableSelf = $"{Namespace}:Platform:CannotDisableSelf";
     }
 
     public static class Membership

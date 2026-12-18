@@ -2,10 +2,13 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using Embarance.Identity;
+using Embarance.Permissions.Platform;
+using Embarance.Tenancy;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Volo.Abp.AspNetCore.MultiTenancy;
+using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.MultiTenancy;
 using Volo.Abp.Uow;
 using Volo.Abp.Users;
@@ -17,7 +20,9 @@ namespace Embarance.MultiTenancy;
 /// organizations through memberships, so their tokens carry no organization; the client picks one with the
 /// <c>__tenant</c> header (the organization's id). ABP's contributor would pin every such account to the platform side
 /// and ignore the header. This one accepts the header only for an organization the account is an active member of;
-/// otherwise the request stays on the platform side, where no organization data is visible.
+/// the platform admin (holding <see cref="PlatformPermissions.VisitOrganizations"/>) may open any organization that
+/// exists, read-only (see <see cref="PlatformVisitPermissionValueProvider"/>). Otherwise the request stays on the
+/// platform side, where no organization data is visible.
 /// </summary>
 public class OrganizationMemberTenantResolveContributor : TenantResolveContributorBase
 {
@@ -66,10 +71,21 @@ public class OrganizationMemberTenantResolveContributor : TenantResolveContribut
         var memberships = await membershipRepository.GetActiveOfUserAsync(currentUser.Id.Value);
         await unitOfWork.CompleteAsync();
 
-        if (memberships.Any(m => m.TenantId == requested.Value))
+        if (memberships.Any(m => m.TenantId == requested.Value) || await MayVisitAsync(context.ServiceProvider, requested.Value))
         {
             context.TenantIdOrName = requested.Value.ToString();
         }
+    }
+
+    private static async Task<bool> MayVisitAsync(IServiceProvider serviceProvider, Guid organizationId)
+    {
+        if (!await serviceProvider.GetRequiredService<IPermissionChecker>().IsGrantedAsync(PlatformPermissions.VisitOrganizations))
+        {
+            return false;
+        }
+
+        var organizations = await serviceProvider.GetRequiredService<IOrganizationDirectory>().GetAllAsync();
+        return organizations.Any(o => o.Id == organizationId);
     }
 
     private static Guid? GetRequestedTenantId(IServiceProvider serviceProvider)

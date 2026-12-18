@@ -33,6 +33,7 @@ using Volo.Abp.AspNetCore.Mvc;
 using Volo.Abp.AspNetCore.Serilog;
 using Volo.Abp.Auditing;
 using Volo.Abp.AuditLogging.EntityFrameworkCore;
+using Volo.Abp.Authorization.Permissions;
 using Volo.Abp.Autofac;
 using Volo.Abp.BlobStoring;
 using Volo.Abp.BlobStoring.FileSystem;
@@ -149,6 +150,7 @@ public class EmbaranceHttpApiHostModule : AbpModule
         Configure<AbpClockOptions>(options => options.Kind = DateTimeKind.Utc);
         Configure<AbpMultiTenancyOptions>(options => options.IsEnabled = true);
         Configure<AbpTenantResolveOptions>(OrganizationMemberTenantResolveContributor.ReplaceCurrentUserContributor);
+        Configure<AbpPermissionOptions>(options => options.ValueProviders.Add<PlatformVisitPermissionValueProvider>());
         Configure<AbpLocalizationOptions>(options =>
         {
             options.Languages.Add(new LanguageInfo("tr", "tr", "Türkçe"));

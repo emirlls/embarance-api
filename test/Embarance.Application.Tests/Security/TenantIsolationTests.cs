@@ -173,6 +173,8 @@ public class TenantIsolationTests : EmbaranceApplicationTestBase
     {
         var idMethods = typeof(IClaimFileAppService).Assembly.GetTypes()
             .Where(t => t.IsInterface && typeof(IApplicationService).IsAssignableFrom(t))
+            // The platform admin's services read every organization by design; PlatformAccessTests covers them.
+            .Where(t => t.Namespace != typeof(Services.Platform.IPlatformUserAppService).Namespace)
             .SelectMany(t => t.GetMethods().Select(m => (Service: t, Method: m)))
             .Where(x => x.Method.GetParameters().Any(p => p.ParameterType == typeof(Guid)))
             .Select(x => $"{x.Service.Name}.{x.Method.Name}")

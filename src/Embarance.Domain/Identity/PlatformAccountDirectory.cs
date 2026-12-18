@@ -6,6 +6,7 @@ using Embarance.Constants;
 using Microsoft.AspNetCore.Identity;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
+using Volo.Abp.Domain.Entities;
 using Volo.Abp.Guids;
 using Volo.Abp.Identity;
 using IdentityUser = Volo.Abp.Identity.IdentityUser;
@@ -16,6 +17,9 @@ namespace Embarance.Identity;
 /// <summary>Reads and opens accounts on the platform side with ABP Identity, whatever organization is current.</summary>
 public class PlatformAccountDirectory : IPlatformAccountDirectory, ITransientDependency
 {
+    /// <summary>ABP's seeded host administrator role, normalized.</summary>
+    private const string PlatformAdminRoleName = "ADMIN";
+
     private readonly IdentityUserManager _userManager;
     private readonly IIdentityUserRepository _userRepository;
     private readonly ICurrentTenant _currentTenant;
@@ -78,6 +82,33 @@ public class PlatformAccountDirectory : IPlatformAccountDirectory, ITransientDep
             };
             (await _userManager.CreateAsync(user, account.Password)).CheckErrors();
             return user;
+        }
+    }
+
+    public async Task<List<IdentityUser>> GetAllAsync()
+    {
+        using (_currentTenant.Change(null))
+        {
+            return (await _userRepository.GetListAsync()).Where(u => u.TenantId is null).ToList();
+        }
+    }
+
+    public async Task<HashSet<Guid>> GetPlatformAdminIdsAsync()
+    {
+        using (_currentTenant.Change(null))
+        {
+            var admins = await _userRepository.GetListByNormalizedRoleNameAsync(PlatformAdminRoleName);
+            return admins.Where(u => u.TenantId is null).Select(u => u.Id).ToHashSet();
+        }
+    }
+
+    public async Task SetActiveAsync(Guid id, bool isActive)
+    {
+        using (_currentTenant.Change(null))
+        {
+            var user = await _userRepository.FindAsync(id) ?? throw new EntityNotFoundException(typeof(IdentityUser), id);
+            user.SetIsActive(isActive);
+            (await _userManager.UpdateAsync(user)).CheckErrors();
         }
     }
 }

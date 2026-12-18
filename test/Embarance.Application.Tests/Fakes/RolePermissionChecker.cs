@@ -50,7 +50,7 @@ public class RolePermissionChecker : IPermissionChecker
         var userId = principal?.FindFirst(AbpClaimTypes.UserId)?.Value;
         if (string.Equals(TestUsers.PlatformAdmin.Id.ToString(), userId, StringComparison.OrdinalIgnoreCase))
         {
-            return _currentTenant.Id is null && name == PlatformPermissions.Settings;
+            return _currentTenant.Id is null && name.StartsWith(PlatformPermissions.GroupName + ".");
         }
 
         var user = TestUsers.All.FirstOrDefault(u => string.Equals(u.Id.ToString(), userId, StringComparison.OrdinalIgnoreCase));
