@@ -77,10 +77,19 @@ public static partial class FieldValueNormalizer
         return hour < 24 && minute < 60 ? $"{hour:D2}:{minute:D2}" : null;
     }
 
-    /// <summary>Turkish style (12.450,75) and plain (1250.5) amounts; the result uses a dot and no grouping.</summary>
+    /// <summary>
+    /// Turkish style (12.450,75) and plain (1250.5) amounts, with or without a currency before or after them
+    /// (2.500,00 TL, ₺1.250); the result uses a dot and no grouping. The currency is read into its own field.
+    /// </summary>
     private static string? Money(string value)
     {
-        var compact = value.Replace(" ", string.Empty);
+        var digits = WithoutCurrency(value);
+        if (digits is null)
+        {
+            return null;
+        }
+
+        var compact = digits.Replace(" ", string.Empty);
         if (compact.Contains(','))
         {
             // Turkish: dots group thousands, one comma before at most two decimals. "1,250.00" or "1,250" is not.
@@ -100,6 +109,22 @@ public static partial class FieldValueNormalizer
         return MoneyPattern().IsMatch(compact)
                && decimal.TryParse(compact, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var amount)
             ? amount.ToString("0.##", CultureInfo.InvariantCulture) // 1250,00 and 1250 compare equal
+            : null;
+    }
+
+    /// <summary>The amount itself, when anything around it is a currency this normalizer knows; otherwise null.</summary>
+    private static string? WithoutCurrency(string value)
+    {
+        var match = AmountWithCurrencyPattern().Match(value);
+        if (!match.Success)
+        {
+            return null;
+        }
+
+        var before = match.Groups["before"].Value;
+        var after = match.Groups["after"].Value;
+        return (before.Length == 0 || Currency(before) is not null) && (after.Length == 0 || Currency(after) is not null)
+            ? match.Groups["amount"].Value
             : null;
     }
 
@@ -147,6 +172,9 @@ public static partial class FieldValueNormalizer
 
     [GeneratedRegex(@"^\d+(\.\d+)?$")]
     private static partial Regex MoneyPattern();
+
+    [GeneratedRegex(@"^(?<before>[^\d.,]*?)\s*(?<amount>\d[\d., ]*?)\s*(?<after>[^\d.,]*)$")]
+    private static partial Regex AmountWithCurrencyPattern();
 
     [GeneratedRegex(@"^(0[1-9]|[1-7]\d|8[01])[A-Z]{1,3}\d{2,4}$")]
     private static partial Regex PlatePattern();
