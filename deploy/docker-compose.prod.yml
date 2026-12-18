@@ -1,0 +1,145 @@
+# Production stack on the server (/opt/embarance/compose.yml). Secrets come from /opt/embarance/.env, which
+# deploy/server/app-setup.sh generates. Nothing here is reachable from the internet: the API is published on the
+# host's loopback interface for nginx, PostgreSQL on loopback for SSH tunnels. Docker writes its own iptables rules,
+# so a port published on all interfaces would bypass ufw; never drop the 127.0.0.1 prefix.
+# The document service and Ollama stay on the compose network: claim documents never leave this server.
+#
+# Sized for 4 vCPU / 8 GB RAM (plus 4 GB swap as a safety net). Memory: Ollama 3.5 GB (qwen3:1.7b ~1.4 GB, its
+# context and buffers), document service 1 GB (OCR), PostgreSQL 1 GB, API 1 GB, RabbitMQ 512 MB; the rest is
+# for the OS, Docker and nginx. CPU: the model gets 3 threads, so one core stays free for the API and the database.
+name: embarance
+
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:-postgres:17.6-alpine}
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: embarance
+      POSTGRES_USER: embarance
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run app-setup.sh first}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U embarance -d embarance"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    mem_limit: 1g
+
+  rabbitmq:
+    image: ${RABBITMQ_IMAGE:-rabbitmq:4.1-alpine}
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: embarance
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?run app-setup.sh first}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+    mem_limit: 512m
+
+  api:
+    image: embarance-api:${API_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      App__SelfUrl: https://${API_HOST:?run app-setup.sh first}
+      App__CorsOrigins: https://${WEB_HOST:?run app-setup.sh first}
+      App__BehindReverseProxy: "true"
+      AuthServer__Authority: https://${API_HOST}
+      AuthServer__RequireHttpsMetadata: "true"
+      AuthServer__UseDevelopmentCertificate: "false"
+      # Token signing certificate, created by the API on its first start if missing.
+      AuthServer__CertificatePath: /app/data/keys/openiddict.pfx
+      AuthServer__CertificatePassPhrase: ${OPENIDDICT_CERT_PASSWORD:?run app-setup.sh first}
+      ConnectionStrings__Default: Host=postgres;Port=5432;Database=embarance;Username=embarance;Password=${POSTGRES_PASSWORD};GSS Encryption Mode=Disable
+      Database__MigrateOnStartup: "true"
+      DocumentStorage__BasePath: /app/data/documents
+      DocumentProcessing__ServiceUrl: http://ai:8000
+      RabbitMQ__Connections__Default__HostName: rabbitmq
+      RabbitMQ__Connections__Default__UserName: embarance
+      RabbitMQ__Connections__Default__Password: ${RABBITMQ_PASSWORD}
+      DataProtection__KeysPath: /app/data/keys
+      Seed__AdminEmail: ${ADMIN_EMAIL:?run app-setup.sh first}
+      Seed__AdminPassword: ${ADMIN_PASSWORD:?run app-setup.sh first}
+      Settings__Abp.Mailing.DefaultFromAddress: ${MAIL_FROM_ADDRESS:-}
+      Settings__Abp.Mailing.DefaultFromDisplayName: Embarance
+      Settings__Abp.Mailing.Smtp.Host: ${SMTP_HOST:-}
+      Settings__Abp.Mailing.Smtp.Port: ${SMTP_PORT:-587}
+      Settings__Abp.Mailing.Smtp.UserName: ${SMTP_USERNAME:-}
+      Settings__Abp.Mailing.Smtp.Password: ${SMTP_PASSWORD:-}
+      Settings__Abp.Mailing.Smtp.EnableSsl: "true"
+      Settings__Abp.Mailing.Smtp.UseDefaultCredentials: "false"
+    volumes:
+      - ./data/documents:/app/data/documents
+      - ./data/keys:/app/data/keys
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      # The runtime image has no curl; bash speaks HTTP over /dev/tcp.
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /health HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3 && head -n 1 <&3 | grep -q ' 200 '"]
+      interval: 30s
+      timeout: 5s
+      start_period: 90s
+      retries: 3
+    mem_limit: 1g
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      # Jobs wait (and are retried) while the document service is down, so the API does not depend on its health.
+      ai:
+        condition: service_started
+
+  ai:
+    image: embarance-ai:${API_TAG:-latest}
+    restart: unless-stopped
+    environment:
+      EMBARANCE_AI_MAX_PARALLEL_DOCUMENTS: "1"
+      EMBARANCE_AI_OLLAMA_BASE_URL: http://ollama:11434
+      EMBARANCE_AI_MODEL_NAME: ${AI_MODEL:-qwen3:1.7b}
+      EMBARANCE_AI_MODEL_NUM_THREAD: ${AI_MODEL_THREADS:-3}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    read_only: true
+    tmpfs:
+      - /tmp
+    mem_limit: 1g
+    # deploy.sh pulls AI_MODEL into the volume before the stack starts.
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  # One request at a time: parallel generations on CPU only share the same cores.
+  ollama:
+    image: ollama/ollama:${OLLAMA_VERSION:-0.40.22}
+    restart: unless-stopped
+    environment:
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_MAX_QUEUE: "16"
+      OLLAMA_KEEP_ALIVE: 30m
+    volumes:
+      - ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    cpus: ${OLLAMA_CPUS:-3}
+    mem_limit: ${OLLAMA_MEMORY_LIMIT:-3584m}
+
+volumes:
+  postgres-data:
+  rabbitmq-data:
+  ollama-data:
